@@ -1,0 +1,2275 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetBack — Supplier Rebate Reconciliation for Wholesale Controllers</title>
+  <meta name="description" content="Track retroactive supplier rebate cliffs before year-end close and tie out vendor payout statements line by line against your ERP exports." />
+
+  <!-- Institutional Typography: Source Serif 4 (Display 400), DM Sans (UI/Body), IBM Plex Mono (Financial Figures) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;1,8..60,400&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Source Serif 4"', 'Georgia', 'serif'],
+            sans: ['"DM Sans"', '-apple-system', 'BlinkMacSystemFont', '"Segoe UI"', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+          },
+          colors: {
+            canvas: '#FFFFFF',
+            stage: '#F6F7FA',
+            nested: '#EFF1F6',
+            ink: {
+              primary: '#171721',
+              secondary: '#4B4E5E',
+              muted: '#6F7385',
+            },
+            hairline: {
+              DEFAULT: '#E5E7EE',
+              strong: '#D5D9E4',
+              frame: '#E2E6F0',
+            },
+            indigoBrand: {
+              DEFAULT: '#485BE0',
+              hover: '#3949C6',
+              mist: '#EEF0FD',
+            },
+            verified: {
+              ink: '#0E6B4B',
+              bg: '#ECFDF5',
+            },
+            variance: {
+              ink: '#B4232C',
+              bg: '#FEF2F2',
+            },
+          },
+          boxShadow: {
+            mercury: '0 1px 2px rgba(23, 23, 33, 0.04), 0 18px 44px -12px rgba(23, 23, 33, 0.08)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-canvas: #FFFFFF;
+      --bg-stage: #F6F7FA;
+      --bg-nested: #EFF1F6;
+      --ink-primary: #171721;
+      --ink-secondary: #4B4E5E;
+      --ink-muted: #6F7385;
+      --hairline: #E5E7EE;
+      --hairline-strong: #D5D9E4;
+      --accent: #485BE0;
+      --accent-hover: #3949C6;
+      --accent-mist: #EEF0FD;
+      --verified-ink: #0E6B4B;
+      --verified-bg: #ECFDF5;
+      --variance-ink: #B4232C;
+      --variance-bg: #FEF2F2;
+    }
+
+    html, body {
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    /* Editorial Display Headings: Quiet 400 weight, tight optical tracking */
+    .display-serif {
+      font-family: 'Source Serif 4', Georgia, serif;
+      font-weight: 400;
+      line-height: 1.07;
+      letter-spacing: -0.028em;
+      font-optical-sizing: auto;
+    }
+
+    /* Financial Data & Identifiers: Tabular alignment strictly enforced */
+    .num {
+      font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Mercury-inspired atmospheric radial backdrop for hero product frame */
+    .hero-product-stage {
+      background-color: #F4F6FB;
+      background-image:
+        radial-gradient(circle at 82% 18%, rgba(72, 91, 224, 0.075), transparent 56%),
+        radial-gradient(circle at 18% 88%, rgba(72, 91, 224, 0.045), transparent 52%);
+    }
+
+    /* Crisp keyboard focus ring in brand indigo */
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Remove browser spinner controls on financial inputs */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Smooth chevron rotation for progressive disclosure accordions */
+    .acc-chevron {
+      transition: transform 0.16s ease;
+    }
+    [aria-expanded="true"] .acc-chevron {
+      transform: rotate(180deg);
+    }
+
+    /* Interactive Audit Ledger Row States */
+    .audit-row {
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+    .audit-row:hover {
+      background-color: #F8F9FC;
+    }
+    .audit-row[aria-selected="true"] {
+      background-color: var(--accent-mist);
+    }
+
+    /* Subtle nav blur transition on scroll */
+    .nav-scrolled {
+      background-color: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    /* Print-only formal elements hidden on screen */
+    .print-only {
+      display: none;
+    }
+
+    /* =========================================================================
+       DEDICATED @MEDIA PRINT CLAIM PACKET STYLESHEET (LANDSCAPE B&W WORKPAPER)
+    ========================================================================== */
+    @media print {
+      @page {
+        size: landscape;
+        margin: 0.45in;
+      }
+
+      html, body {
+        background: #FFFFFF !important;
+        color: #171721 !important;
+        font-size: 10pt !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+
+      header,
+      #hero,
+      #erp-strip,
+      #how-it-works,
+      #confidentiality,
+      #pilot,
+      footer,
+      .no-print {
+        display: none !important;
+      }
+
+      #workspace {
+        background: #FFFFFF !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border: none !important;
+      }
+
+      #workspace-shell {
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+      }
+
+      #panel-cliff {
+        display: none !important;
+      }
+
+      #panel-audit {
+        display: block !important;
+        padding: 0 !important;
+      }
+
+      .print-only {
+        display: block !important;
+      }
+
+      .print-table-wrap {
+        overflow: visible !important;
+        border: 1px solid #171721 !important;
+        border-radius: 0 !important;
+      }
+
+      table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 8.5pt !important;
+      }
+
+      th, td {
+        padding: 5px 7px !important;
+        color: #171721 !important;
+        border-color: #CBD5E1 !important;
+      }
+
+      tr {
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="bg-canvas text-ink-primary selection:bg-indigoBrand-mist selection:text-ink-primary">
+
+  <!-- =========================================================================
+       1. STICKY TOP NAVIGATION (68px height, crisp white + 1px hairline)
+  ========================================================================== -->
+  <header id="site-header" class="sticky top-0 z-40 h-[68px] bg-canvas border-b border-hairline transition-colors">
+    <div class="max-w-[1160px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+      <!-- Brand Mark: Two Crisp SVG Ledger Rectangles + Wordmark -->
+      <a href="#" class="inline-flex items-center gap-2.5 text-ink-primary rounded-[8px]">
+        <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+          <rect x="2" y="3" width="7.5" height="16" rx="1.5" fill="#171721" />
+          <rect x="12.5" y="3" width="7.5" height="10.5" rx="1.5" fill="#485BE0" />
+          <rect x="12.5" y="15.5" width="7.5" height="3.5" rx="1" fill="#D5D9E4" />
+        </svg>
+        <span class="text-[16px] font-medium tracking-[-0.02em] text-ink-primary">NetBack</span>
+      </a>
+
+      <!-- Center Desktop Navigation -->
+      <nav class="hidden md:flex items-center gap-8 text-[14px] text-ink-secondary" aria-label="Primary navigation">
+        <a href="#workspace" class="hover:text-ink-primary transition-colors">Workspace</a>
+        <a href="#how-it-works" class="hover:text-ink-primary transition-colors">How it works</a>
+        <a href="#confidentiality" class="hover:text-ink-primary transition-colors">Confidentiality</a>
+        <a href="#pilot" class="hover:text-ink-primary transition-colors">Pilot</a>
+      </nav>
+
+      <!-- Right Primary Obsidian CTA -->
+      <div class="hidden md:flex items-center">
+        <button id="nav-audit-cta" type="button" class="inline-flex items-center justify-center h-[38px] px-4 rounded-[8px] bg-ink-primary hover:bg-[#2A2A3B] text-white text-[14px] font-medium transition-colors cursor-pointer">
+          Request free audit
+        </button>
+      </div>
+
+      <!-- Mobile Menu Button -->
+      <button id="mobile-menu-btn" type="button" class="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-[8px] border border-hairline text-ink-primary hover:bg-stage transition-colors" aria-expanded="false" aria-controls="mobile-menu" aria-label="Toggle menu">
+        <svg id="mobile-icon-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+          <line x1="4" y1="7" x2="20" y2="7" />
+          <line x1="4" y1="12" x2="20" y2="12" />
+          <line x1="4" y1="17" x2="20" y2="17" />
+        </svg>
+        <svg id="mobile-icon-close" class="hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+          <line x1="6" y1="6" x2="18" y2="18" />
+          <line x1="18" y1="6" x2="6" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Mobile Dropdown Drawer -->
+    <div id="mobile-menu" class="hidden md:hidden bg-canvas border-b border-hairline px-4 py-4">
+      <nav class="flex flex-col space-y-2 text-[15px] text-ink-secondary" aria-label="Mobile navigation">
+        <a href="#workspace" class="mobile-nav-link py-2 hover:text-ink-primary">Workspace</a>
+        <a href="#how-it-works" class="mobile-nav-link py-2 hover:text-ink-primary">How it works</a>
+        <a href="#confidentiality" class="mobile-nav-link py-2 hover:text-ink-primary">Confidentiality</a>
+        <a href="#pilot" class="mobile-nav-link py-2 hover:text-ink-primary">Pilot</a>
+        <button id="mobile-audit-cta" type="button" class="mt-2 w-full h-11 rounded-[8px] bg-ink-primary text-white text-[14px] font-medium">
+          Request free audit
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- =========================================================================
+         2. HERO SECTION (MERCURY SPLIT ARCHITECTURAL HERO ON #FFFFFF)
+    ========================================================================== -->
+    <section id="hero" class="bg-canvas py-16 sm:py-24 lg:py-[104px]">
+      <div class="max-w-[1160px] mx-auto px-4 sm:px-6">
+        <div class="grid grid-cols-1 lg:grid-cols-[52%_48%] gap-12 lg:gap-12 items-center">
+
+          <!-- Left Column (52%): Editorial Serif H1, Calm Lead, Grouped Capture Bar -->
+          <div class="lg:pr-6">
+            <h1 class="display-serif text-ink-primary mb-6 max-w-[16ch]" style="font-size: clamp(2.5rem, 4.4vw, 3.65rem);">
+              Supplier rebate reconciliation built for wholesale controllers.
+            </h1>
+
+            <p class="text-[17px] text-ink-secondary leading-[1.6] mb-8 max-w-[52ch]">
+              Track retroactive volume cliffs before year-end close and tie out vendor payout statements line by line against your ERP exports—without enterprise software contracts.
+            </p>
+
+            <!-- Mercury-Style Grouped Inline Capture Bar -->
+            <form id="hero-capture-form" novalidate class="max-w-[500px] mb-4">
+              <div class="flex flex-col sm:flex-row sm:items-center p-1.5 rounded-[10px] border border-hairline-strong bg-canvas focus-within:border-indigoBrand transition-colors gap-2 sm:gap-1.5">
+                <label for="hero-email-input" class="sr-only">Work email address</label>
+                <input
+                  id="hero-email-input"
+                  type="email"
+                  autocomplete="email"
+                  placeholder="Enter work email"
+                  class="flex-1 min-w-0 h-10 px-3 bg-transparent text-[15px] text-ink-primary placeholder:text-ink-muted focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  class="h-10 px-4 rounded-[8px] bg-ink-primary hover:bg-[#2A2A3B] text-white text-[14px] font-medium whitespace-nowrap transition-colors cursor-pointer"
+                >
+                  Request 1-supplier audit
+                </button>
+              </div>
+            </form>
+
+            <!-- Quiet Secondary Jump Link -->
+            <div class="mb-7">
+              <a href="#workspace" class="inline-flex items-center gap-1.5 text-[14px] font-medium text-indigoBrand hover:text-indigoBrand-hover transition-colors py-1">
+                <span>Try the interactive workspace</span>
+                <span aria-hidden="true">&darr;</span>
+              </a>
+            </div>
+
+            <!-- Quiet Trust Caption -->
+            <p class="text-[13px] text-ink-muted leading-relaxed pt-5 border-t border-hairline max-w-[500px]">
+              Browser-side calculator sends zero data &middot; Anonymized vendor names accepted &middot; $0 pilot audit
+            </p>
+          </div>
+
+          <!-- Right Column (48%): Atmospheric Product Stage + Elevated Reconciliation Snapshot -->
+          <div class="hero-product-stage rounded-[16px] p-4 sm:p-6 border border-hairline">
+            <div class="bg-canvas rounded-[12px] border border-hairline-frame shadow-mercury overflow-hidden">
+              <!-- Snapshot Window Header -->
+              <div class="px-5 py-3.5 border-b border-hairline flex flex-wrap items-center justify-between gap-2">
+                <div class="text-[13px] font-medium text-ink-primary">
+                  Q3 Close <span class="text-ink-muted font-normal">&middot;</span> <span class="num text-[12px] text-ink-secondary">Program #HVAC-2026-03</span>
+                </div>
+                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-variance-bg text-variance-ink text-[12px] font-medium">
+                  <span class="w-1.5 h-1.5 rounded-full bg-variance-ink" aria-hidden="true"></span>
+                  3 exceptions
+                </span>
+              </div>
+
+              <!-- 3-Metric Top Tie-Out Strip -->
+              <div class="grid grid-cols-3 divide-x divide-hairline border-b border-hairline bg-stage/50">
+                <div class="px-4 py-3.5">
+                  <div class="text-[11px] text-ink-muted mb-1">Eligible Spend</div>
+                  <div class="num text-[14px] sm:text-[15px] font-medium text-ink-primary">$688,000</div>
+                </div>
+                <div class="px-4 py-3.5">
+                  <div class="text-[11px] text-ink-muted mb-1">Contract Earned</div>
+                  <div class="num text-[14px] sm:text-[15px] font-medium text-ink-primary">$20,640</div>
+                </div>
+                <div class="px-4 py-3.5">
+                  <div class="text-[11px] text-ink-muted mb-1">Recoverable Var.</div>
+                  <div class="num text-[14px] sm:text-[15px] font-medium text-variance-ink">($6,450)</div>
+                </div>
+              </div>
+
+              <!-- Compact 3-Row Live Exception Preview -->
+              <div class="divide-y divide-hairline">
+                <div class="px-5 py-3 flex items-center justify-between gap-3 text-[13px]">
+                  <div class="min-w-0">
+                    <span class="num font-medium text-ink-primary">INV-48291</span>
+                    <span class="text-ink-muted mx-1.5">&middot;</span>
+                    <span class="text-ink-secondary">Freight mis-coded</span>
+                  </div>
+                  <span class="num font-medium text-variance-ink whitespace-nowrap">($4,200)</span>
+                </div>
+                <div class="px-5 py-3 flex items-center justify-between gap-3 text-[13px]">
+                  <div class="min-w-0">
+                    <span class="num font-medium text-ink-primary">INV-48410</span>
+                    <span class="text-ink-muted mx-1.5">&middot;</span>
+                    <span class="text-ink-secondary">Stale 1.5% tier rate</span>
+                  </div>
+                  <span class="num font-medium text-variance-ink whitespace-nowrap">($1,650)</span>
+                </div>
+                <div class="px-5 py-3 flex items-center justify-between gap-3 text-[13px]">
+                  <div class="min-w-0">
+                    <span class="num font-medium text-ink-primary">INV-48487</span>
+                    <span class="text-ink-muted mx-1.5">&middot;</span>
+                    <span class="text-ink-secondary">Promo tag error</span>
+                  </div>
+                  <span class="num font-medium text-variance-ink whitespace-nowrap">($600)</span>
+                </div>
+              </div>
+
+              <!-- Snapshot Footer Interactive Link -> Jumps Directly to Tab 2 -->
+              <div class="px-5 py-3 bg-stage border-t border-hairline flex items-center justify-between gap-3">
+                <span class="num text-[12px] text-ink-muted">Ref #EX-2026-Q3</span>
+                <button id="hero-inspect-workpaper-btn" type="button" class="text-[13px] font-medium text-indigoBrand hover:text-indigoBrand-hover transition-colors cursor-pointer">
+                  Inspect full Q3 workpaper &rarr;
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         3. MONOCHROME ERP EXPORT COMPATIBILITY STRIP (NUMERIC-INSPIRED BAR)
+    ========================================================================== -->
+    <section id="erp-strip" class="bg-stage border-y border-hairline py-5" aria-label="Compatible ERP CSV exports">
+      <div class="max-w-[1160px] mx-auto px-4 sm:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="num text-[11px] font-medium uppercase tracking-[0.06em] text-ink-muted whitespace-nowrap">
+          Works directly with standard CSV exports from
+        </div>
+        <div class="flex flex-wrap items-center gap-x-7 gap-y-2 text-[14px] font-medium text-ink-secondary">
+          <span>Prophet 21</span>
+          <span>Eclipse</span>
+          <span>Infor SX.e</span>
+          <span>DDI System</span>
+          <span>QuickBooks Enterprise</span>
+          <span>NetSuite</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         4. INTERACTIVE PRODUCT STAGE (#workspace — RECESSED #F6F7FA BAND)
+    ========================================================================== -->
+    <section id="workspace" class="bg-stage py-20 sm:py-24 lg:py-[104px] border-b border-hairline">
+      <div class="max-w-[1160px] mx-auto px-4 sm:px-6">
+
+        <!-- Section Header -->
+        <div class="no-print max-w-[60ch] mb-10">
+          <div class="num text-[12px] uppercase tracking-[0.06em] text-ink-muted mb-3">
+            01 / Interactive Workspace
+          </div>
+          <h2 class="display-serif text-[2rem] sm:text-[2.5rem] text-ink-primary mb-3">
+            Verify every tier cliff and invoice line yourself.
+          </h2>
+          <p class="text-[16px] text-ink-secondary leading-[1.6]">
+            Model a year-end volume pull-forward or inspect a line-item quarterly statement reconciliation—all arithmetic executes locally in your browser.
+          </p>
+        </div>
+
+        <!-- Single Elevated Software Shell (16px radius, Mercury whisper shadow) -->
+        <div id="workspace-shell" class="bg-canvas rounded-[16px] border border-hairline-frame shadow-mercury overflow-hidden">
+
+          <!-- Top Application Bar -->
+          <div class="no-print px-4 sm:px-6 py-3.5 bg-stage/70 border-b border-hairline flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <!-- Segmented Tab Switcher -->
+            <div class="inline-flex p-1 rounded-[10px] bg-nested self-start max-w-full overflow-x-auto" role="tablist" aria-label="NetBack workspace views">
+              <button
+                id="tab-btn-cliff"
+                type="button"
+                role="tab"
+                aria-selected="true"
+                aria-controls="panel-cliff"
+                class="px-3.5 py-2 rounded-[8px] text-[13px] sm:text-[14px] font-medium bg-canvas text-indigoBrand border border-hairline transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Tier-Cliff Analyzer
+              </button>
+              <button
+                id="tab-btn-audit"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panel-audit"
+                class="inline-flex items-center gap-2 px-3.5 py-2 rounded-[8px] text-[13px] sm:text-[14px] font-medium text-ink-secondary hover:text-ink-primary border border-transparent transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <span>Q3 Statement Audit (#EX-2026-Q3)</span>
+                <span class="num inline-flex items-center justify-center px-1.5 py-0.5 rounded-[4px] bg-variance-bg text-variance-ink text-[11px] font-medium leading-none">3</span>
+              </button>
+            </div>
+
+            <!-- Quiet Client-Side Indicator -->
+            <div class="inline-flex items-center gap-2 text-[12px] text-ink-muted">
+              <span class="w-1.5 h-1.5 rounded-full bg-verified-ink" aria-hidden="true"></span>
+              <span>Client-side only &middot; Zero network upload</span>
+            </div>
+          </div>
+
+          <!-- ===================================================================
+               TAB 1: TIER-CLIFF ANALYZER
+          ==================================================================== -->
+          <div id="panel-cliff" role="tabpanel" aria-labelledby="tab-btn-cliff" class="p-5 sm:p-8">
+
+            <!-- Preset Bar (Clean Hairline Underline Buttons, Zero Pills) -->
+            <div class="flex flex-wrap items-center gap-x-6 gap-y-2 pb-4 mb-8 border-b border-hairline">
+              <span class="text-[12px] text-ink-muted">Load scenario:</span>
+              <button type="button" data-preset="hvac" class="preset-btn pb-1.5 -mb-[17px] border-b-2 border-indigoBrand text-[13px] font-medium text-indigoBrand transition-colors cursor-pointer">
+                HVAC OEM (Retroactive)
+              </button>
+              <button type="button" data-preset="electrical" class="preset-btn pb-1.5 -mb-[17px] border-b-2 border-transparent text-[13px] font-medium text-ink-secondary hover:text-ink-primary transition-colors cursor-pointer">
+                Electrical Wire &amp; Gear (Retroactive)
+              </button>
+              <button type="button" data-preset="plumbing" class="preset-btn pb-1.5 -mb-[17px] border-b-2 border-transparent text-[13px] font-medium text-ink-secondary hover:text-ink-primary transition-colors cursor-pointer">
+                Plumbing Fixtures (Incremental)
+              </button>
+            </div>
+
+            <!-- Two-Column Accounting Layout -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+              <!-- Left (6 cols): Editable Spreadsheet-Grade Inputs -->
+              <div class="lg:col-span-6 space-y-5">
+                <!-- Structure Toggle -->
+                <div>
+                  <span class="block text-[13px] font-medium text-ink-primary mb-2">Contract tier structure</span>
+                  <div class="grid grid-cols-2 p-1 rounded-[8px] bg-nested border border-hairline" role="group" aria-label="Contract tier structure">
+                    <button id="struct-retro" type="button" data-structure="retroactive" class="py-2 px-2.5 rounded-[6px] text-[13px] font-medium bg-canvas text-indigoBrand border border-hairline transition-colors cursor-pointer">
+                      Retroactive (First-Dollar)
+                    </button>
+                    <button id="struct-inc" type="button" data-structure="incremental" class="py-2 px-2.5 rounded-[6px] text-[13px] font-medium text-ink-secondary hover:text-ink-primary border border-transparent transition-colors cursor-pointer">
+                      Incremental (Above Tier)
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Numeric Inputs Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label for="tc-ytd" class="block text-[13px] font-medium text-ink-secondary mb-1.5">Current YTD Eligible Spend</label>
+                    <div class="relative">
+                      <span class="num absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-ink-muted pointer-events-none">$</span>
+                      <input id="tc-ytd" type="number" min="0" step="1000" value="985000" class="num w-full h-10 pl-7 pr-3 rounded-[8px] border border-hairline-strong bg-canvas text-[14px] text-ink-primary hover:border-ink-muted focus:border-indigoBrand focus:outline-none transition-colors" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label for="tc-threshold" class="block text-[13px] font-medium text-ink-secondary mb-1.5">Next Tier Threshold</label>
+                    <div class="relative">
+                      <span class="num absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-ink-muted pointer-events-none">$</span>
+                      <input id="tc-threshold" type="number" min="0" step="1000" value="1000000" class="num w-full h-10 pl-7 pr-3 rounded-[8px] border border-hairline-strong bg-canvas text-[14px] text-ink-primary hover:border-ink-muted focus:border-indigoBrand focus:outline-none transition-colors" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label for="tc-curr-rate" class="block text-[13px] font-medium text-ink-secondary mb-1.5">Current Tier Rate</label>
+                    <div class="relative">
+                      <input id="tc-curr-rate" type="number" min="0" max="50" step="0.05" value="1.5" class="num w-full h-10 pl-3 pr-7 rounded-[8px] border border-hairline-strong bg-canvas text-[14px] text-ink-primary hover:border-ink-muted focus:border-indigoBrand focus:outline-none transition-colors" />
+                      <span class="num absolute right-3 top-1/2 -translate-y-1/2 text-[14px] text-ink-muted pointer-events-none">%</span>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label for="tc-next-rate" class="block text-[13px] font-medium text-ink-secondary mb-1.5">Next Tier Rate</label>
+                    <div class="relative">
+                      <input id="tc-next-rate" type="number" min="0" max="50" step="0.05" value="3.0" class="num w-full h-10 pl-3 pr-7 rounded-[8px] border border-hairline-strong bg-canvas text-[14px] text-ink-primary hover:border-ink-muted focus:border-indigoBrand focus:outline-none transition-colors" />
+                      <span class="num absolute right-3 top-1/2 -translate-y-1/2 text-[14px] text-ink-muted pointer-events-none">%</span>
+                    </div>
+                  </div>
+
+                  <div class="sm:col-span-2">
+                    <label for="tc-days" class="block text-[13px] font-medium text-ink-secondary mb-1.5">Days Left in Program Period</label>
+                    <div class="relative max-w-[220px]">
+                      <input id="tc-days" type="number" min="0" max="365" step="1" value="24" class="num w-full h-10 pl-3 pr-14 rounded-[8px] border border-hairline-strong bg-canvas text-[14px] text-ink-primary hover:border-ink-muted focus:border-indigoBrand focus:outline-none transition-colors" />
+                      <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-ink-muted pointer-events-none">days</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Right (6 cols): Calm Live Accounting Summary Panel -->
+              <div class="lg:col-span-6 rounded-[12px] border border-hairline bg-stage p-5 sm:p-6 space-y-5">
+                <!-- Progress Bar: YTD Spend vs Threshold -->
+                <div>
+                  <div class="flex items-baseline justify-between gap-3 mb-2">
+                    <span class="text-[13px] font-medium text-ink-primary">Threshold progress</span>
+                    <span id="tc-progress-label" class="num text-[13px] font-medium text-indigoBrand">98.5% to Tier 2</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-nested overflow-hidden">
+                    <div id="tc-progress-bar" class="h-full bg-indigoBrand transition-all duration-200" style="width: 98.5%;"></div>
+                  </div>
+                </div>
+
+                <!-- 3 Large Tabular KPI Readouts -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div class="p-3.5 rounded-[8px] bg-canvas border border-hairline">
+                    <div class="text-[12px] text-ink-muted mb-1">Spend Needed to Clear</div>
+                    <div id="kpi-spend-needed" class="num text-[20px] font-medium text-ink-primary">$15,000</div>
+                  </div>
+                  <div class="p-3.5 rounded-[8px] bg-canvas border border-hairline">
+                    <div class="text-[12px] text-ink-muted mb-1">Cash Rebate Unlocked</div>
+                    <div id="kpi-rebate-unlocked" class="num text-[20px] font-medium text-verified-ink">+$15,225</div>
+                  </div>
+                  <div class="p-3.5 rounded-[8px] bg-canvas border border-hairline">
+                    <div class="text-[12px] text-ink-muted mb-1">Effective Return</div>
+                    <div id="kpi-effective-return" class="num text-[20px] font-medium text-ink-primary">101.5%</div>
+                  </div>
+                </div>
+
+                <!-- Plain-English Controller Memo -->
+                <div class="p-4 rounded-[8px] bg-canvas border border-hairline">
+                  <div class="flex items-center gap-2 mb-1.5">
+                    <span id="memo-dot" class="w-1.5 h-1.5 rounded-full bg-verified-ink flex-shrink-0" aria-hidden="true"></span>
+                    <span id="memo-title" class="text-[13px] font-medium text-ink-primary">Controller memo</span>
+                  </div>
+                  <p id="memo-body" class="text-[14px] text-ink-secondary leading-[1.6]">
+                    <!-- Populated dynamically -->
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Progressive Disclosure Accordions (Closed by Default, Clean 1px Hairline) -->
+            <div class="mt-8 pt-6 border-t border-hairline divide-y divide-hairline">
+
+              <!-- Accordion A: Line-by-Line Formula Audit Trail (Lines A–F) -->
+              <div>
+                <button id="acc-btn-trail" type="button" aria-expanded="false" aria-controls="acc-panel-trail" class="w-full py-4 flex items-center justify-between gap-4 text-left hover:text-indigoBrand transition-colors cursor-pointer">
+                  <span class="text-[14px] font-medium text-ink-primary">Show line-by-line formula audit trail (Lines A&ndash;F)</span>
+                  <svg class="acc-chevron text-ink-muted flex-shrink-0" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 6L8 10L12 6" />
+                  </svg>
+                </button>
+                <div id="acc-panel-trail" class="hidden pb-6 overflow-x-auto">
+                  <table class="w-full text-left border-collapse min-w-[620px] border border-hairline rounded-[8px]">
+                    <thead>
+                      <tr class="bg-stage border-b border-hairline text-[11px] num uppercase tracking-[0.04em] text-ink-muted">
+                        <th class="py-2.5 px-3.5 w-14">Line</th>
+                        <th class="py-2.5 px-3.5">Accounting Component</th>
+                        <th class="py-2.5 px-3.5">Algebraic Proof</th>
+                        <th class="py-2.5 px-3.5 text-right w-36">Value</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-hairline text-[13px]">
+                      <tr>
+                        <td class="num py-2.5 px-3.5 text-ink-muted">A</td>
+                        <td id="trail-lbl-a" class="py-2.5 px-3.5 text-ink-primary">Current Accrued Rebate</td>
+                        <td id="trail-f-a" class="num py-2.5 px-3.5 text-[12px] text-ink-secondary">$985,000.00 &times; 1.50%</td>
+                        <td id="trail-v-a" class="num py-2.5 px-3.5 text-right text-ink-primary">$14,775.00</td>
+                      </tr>
+                      <tr>
+                        <td class="num py-2.5 px-3.5 text-ink-muted">B</td>
+                        <td id="trail-lbl-b" class="py-2.5 px-3.5 text-ink-primary">Total Rebate at Next Tier Threshold</td>
+                        <td id="trail-f-b" class="num py-2.5 px-3.5 text-[12px] text-ink-secondary">$1,000,000.00 &times; 3.00%</td>
+                        <td id="trail-v-b" class="num py-2.5 px-3.5 text-right text-ink-primary">$30,000.00</td>
+                      </tr>
+                      <tr class="bg-verified-bg/60">
+                        <td class="num py-2.5 px-3.5 text-verified-ink font-medium">C</td>
+                        <td class="py-2.5 px-3.5 font-medium text-ink-primary">Incremental Cash Rebate Unlocked (B &minus; A)</td>
+                        <td id="trail-f-c" class="num py-2.5 px-3.5 text-[12px] text-verified-ink">$30,000.00 &minus; $14,775.00</td>
+                        <td id="trail-v-c" class="num py-2.5 px-3.5 text-right font-medium text-verified-ink">+$15,225.00</td>
+                      </tr>
+                      <tr>
+                        <td class="num py-2.5 px-3.5 text-ink-muted">D</td>
+                        <td class="py-2.5 px-3.5 text-ink-primary">Spend Needed to Clear Threshold</td>
+                        <td id="trail-f-d" class="num py-2.5 px-3.5 text-[12px] text-ink-secondary">max($0, $1,000,000.00 &minus; $985,000.00)</td>
+                        <td id="trail-v-d" class="num py-2.5 px-3.5 text-right text-ink-primary">$15,000.00</td>
+                      </tr>
+                      <tr>
+                        <td class="num py-2.5 px-3.5 text-ink-muted">E</td>
+                        <td class="py-2.5 px-3.5 text-ink-primary">Net Cash Outlay After Rebate (D &minus; C)</td>
+                        <td id="trail-f-e" class="num py-2.5 px-3.5 text-[12px] text-ink-secondary">$15,000.00 &minus; $15,225.00</td>
+                        <td id="trail-v-e" class="num py-2.5 px-3.5 text-right font-medium text-verified-ink">($225.00)</td>
+                      </tr>
+                      <tr>
+                        <td class="num py-2.5 px-3.5 text-ink-muted">F</td>
+                        <td class="py-2.5 px-3.5 text-ink-primary">Effective Return on Pull-Forward (C &divide; D)</td>
+                        <td id="trail-f-f" class="num py-2.5 px-3.5 text-[12px] text-ink-secondary">$15,225.00 &divide; $15,000.00</td>
+                        <td id="trail-v-f" class="num py-2.5 px-3.5 text-right font-medium text-ink-primary">101.50%</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Accordion B: Annual Portfolio Leakage Estimator -->
+              <div>
+                <button id="acc-btn-portfolio" type="button" aria-expanded="false" aria-controls="acc-panel-portfolio" class="w-full py-4 flex items-center justify-between gap-4 text-left hover:text-indigoBrand transition-colors cursor-pointer">
+                  <span class="text-[14px] font-medium text-ink-primary">Annual portfolio leakage estimator</span>
+                  <svg class="acc-chevron text-ink-muted flex-shrink-0" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4 6L8 10L12 6" />
+                  </svg>
+                </button>
+                <div id="acc-panel-portfolio" class="hidden pb-6">
+                  <div class="rounded-[12px] border border-hairline bg-stage p-5 space-y-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label for="pf-spend" class="block text-[13px] font-medium text-ink-secondary mb-1.5">Annual Supplier Purchases</label>
+                        <div class="relative">
+                          <span class="num absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-ink-muted pointer-events-none">$</span>
+                          <input id="pf-spend" type="number" min="0" step="100000" value="10800000" class="num w-full h-10 pl-7 pr-3 rounded-[8px] border border-hairline-strong bg-canvas text-[14px] text-ink-primary focus:border-indigoBrand focus:outline-none" />
+                        </div>
+                      </div>
+                      <div>
+                        <label for="pf-rate" class="block text-[13px] font-medium text-ink-secondary mb-1.5">Avg Rebate Rate</label>
+                        <div class="relative">
+                          <input id="pf-rate" type="number" min="0" max="25" step="0.1" value="3.0" class="num w-full h-10 pl-3 pr-7 rounded-[8px] border border-hairline-strong bg-canvas text-[14px] text-ink-primary focus:border-indigoBrand focus:outline-none" />
+                          <span class="num absolute right-3 top-1/2 -translate-y-1/2 text-[14px] text-ink-muted pointer-events-none">%</span>
+                        </div>
+                      </div>
+                      <div>
+                        <label for="pf-band" class="block text-[13px] font-medium text-ink-secondary mb-1.5">Typical Leakage Band</label>
+                        <select id="pf-band" class="w-full h-10 px-3 rounded-[8px] border border-hairline-strong bg-canvas text-[14px] text-ink-primary focus:border-indigoBrand focus:outline-none">
+                          <option value="5-15" selected>5% &ndash; 15% (Industry benchmark)</option>
+                          <option value="3-8">3% &ndash; 8% (Tight spreadsheet controls)</option>
+                          <option value="10-20">10% &ndash; 20% (Unreconciled statements)</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-4 border-t border-hairline">
+                      <div class="p-3.5 rounded-[8px] bg-canvas border border-hairline">
+                        <div class="text-[12px] text-ink-muted mb-1">Expected Annual Rebates</div>
+                        <div id="pf-out-expected" class="num text-[17px] font-medium text-ink-primary">$324,000</div>
+                      </div>
+                      <div class="p-3.5 rounded-[8px] bg-canvas border border-hairline">
+                        <div class="text-[12px] text-ink-muted mb-1">Conservative&ndash;High Recoverable Profit</div>
+                        <div id="pf-out-band" class="num text-[17px] font-medium text-variance-ink">$16,200 &ndash; $48,600 / yr</div>
+                      </div>
+                      <div class="p-3.5 rounded-[8px] bg-canvas border border-hairline">
+                        <div class="text-[12px] text-ink-muted mb-1">Equivalent Sales @ 5% Net Margin</div>
+                        <div id="pf-out-sales" class="num text-[17px] font-medium text-verified-ink">$324,000 &ndash; $972,000</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+          </div>
+
+          <!-- ===================================================================
+               TAB 2: Q3 STATEMENT AUDIT WORKPAPER (#EX-2026-Q3)
+          ==================================================================== -->
+          <div id="panel-audit" role="tabpanel" aria-labelledby="tab-btn-audit" class="hidden p-5 sm:p-8">
+
+            <!-- Print-Only Formal Claim Packet Masthead -->
+            <div class="print-only pb-3 mb-4 border-b-2 border-ink-primary">
+              <div class="flex items-start justify-between gap-6">
+                <div>
+                  <div class="num text-[9pt] uppercase tracking-wider text-ink-muted">NetBack &middot; Supplier Rebate Claim Workpaper</div>
+                  <h2 class="display-serif text-[18pt] text-ink-primary mt-0.5">Q3 2026 Vendor Statement Reconciliation (#EX-2026-Q3)</h2>
+                  <p class="text-[9pt] text-ink-secondary mt-0.5">Vendor: Commercial HVAC OEM (Program #HVAC-2026-03) &middot; 3.0% Retroactive @ $650,000 &middot; Period: Jul 1 &ndash; Sep 30, 2026</p>
+                </div>
+                <div class="num text-right text-[9pt]">
+                  <div>Status: 3 Line-Item Exceptions</div>
+                  <div>Credit Memo Claimed: ($6,450.00)</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Program Header Bar -->
+            <div class="no-print pb-4 mb-5 border-b border-hairline flex flex-wrap items-center justify-between gap-2 text-[13px]">
+              <div class="text-ink-primary font-medium">
+                Vendor: Commercial HVAC OEM
+                <span class="text-ink-muted font-normal mx-1.5">&middot;</span>
+                <span class="num text-[12px] text-ink-secondary">Program #HVAC-2026-03</span>
+              </div>
+              <div class="num text-[12px] text-ink-muted">
+                3.0% Retroactive @ $650,000 &middot; Period: Jul 1 &ndash; Sep 30, 2026
+              </div>
+            </div>
+
+            <!-- Compact 4-Figure Tie-Out Bar (Exact to the Penny) -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+              <div class="p-3.5 rounded-[8px] border border-hairline bg-stage/60">
+                <div class="text-[12px] text-ink-muted mb-1">Eligible Net Spend</div>
+                <div class="num text-[16px] sm:text-[18px] font-medium text-ink-primary">$688,000.00</div>
+              </div>
+              <div class="p-3.5 rounded-[8px] border border-hairline bg-stage/60">
+                <div class="text-[12px] text-ink-muted mb-1">Contract Earned (<span class="num">3.0%</span>)</div>
+                <div class="num text-[16px] sm:text-[18px] font-medium text-ink-primary">$20,640.00</div>
+              </div>
+              <div class="p-3.5 rounded-[8px] border border-hairline bg-stage/60">
+                <div class="text-[12px] text-ink-muted mb-1">Vendor Statement Paid</div>
+                <div class="num text-[16px] sm:text-[18px] font-medium text-ink-primary">$14,190.00</div>
+              </div>
+              <div class="p-3.5 rounded-[8px] border border-hairline bg-variance-bg">
+                <div class="text-[12px] text-variance-ink mb-1">Recoverable Variance</div>
+                <div class="num text-[16px] sm:text-[18px] font-medium text-variance-ink">($6,450.00)</div>
+              </div>
+            </div>
+
+            <!-- Toolbar: Filter Tabs Left, Utility Actions Right -->
+            <div class="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+              <div class="inline-flex p-1 rounded-[8px] bg-nested border border-hairline self-start" role="group" aria-label="Filter Q3 audit lines">
+                <button type="button" data-filter="all" class="audit-filter-btn px-3 py-1.5 rounded-[6px] text-[12px] font-medium bg-canvas text-indigoBrand border border-hairline transition-colors cursor-pointer">
+                  All lines (8)
+                </button>
+                <button type="button" data-filter="exception" class="audit-filter-btn px-3 py-1.5 rounded-[6px] text-[12px] font-medium text-ink-secondary hover:text-ink-primary border border-transparent transition-colors cursor-pointer">
+                  Exceptions (3)
+                </button>
+                <button type="button" data-filter="verified" class="audit-filter-btn px-3 py-1.5 rounded-[6px] text-[12px] font-medium text-ink-secondary hover:text-ink-primary border border-transparent transition-colors cursor-pointer">
+                  Verified (5)
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-export-csv" type="button" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-[8px] border border-hairline-strong bg-canvas hover:bg-stage text-[13px] font-medium text-ink-primary transition-colors cursor-pointer">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M8 2.5V10.5M8 10.5L5 7.5M8 10.5L11 7.5M2.5 13.5H13.5" />
+                  </svg>
+                  <span>Export CSV</span>
+                </button>
+
+                <button id="btn-print-pdf" type="button" class="inline-flex items-center gap-1.5 h-9 px-3 rounded-[8px] border border-hairline-strong bg-canvas hover:bg-stage text-[13px] font-medium text-ink-primary transition-colors cursor-pointer">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M4.5 5.5V2.5H11.5V5.5M4.5 11.5H3C2.45 11.5 2 11.05 2 10.5V7C2 6.45 2.45 6 3 6H13C13.55 6 14 6.45 14 7V10.5C14 11.05 13.55 11.5 13 11.5H11.5M4.5 9.5H11.5V13.5H4.5V9.5Z" />
+                  </svg>
+                  <span>Print / Save Claim PDF</span>
+                </button>
+
+                <button id="btn-copy-email" type="button" class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[8px] bg-ink-primary hover:bg-[#2A2A3B] text-[13px] font-medium text-white transition-colors cursor-pointer">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="5.5" y="5.5" width="8" height="8" rx="1.5" />
+                    <path d="M3.5 10.5H3C2.45 10.5 2 10.05 2 9.5V3C2 2.45 2.45 2 3 2H9.5C10.05 2 10.5 2.45 10.5 3V3.5" />
+                  </svg>
+                  <span>Copy Dispute Email</span>
+                </button>
+
+                <span id="email-copied-status" class="hidden text-[12px] font-medium text-verified-ink pl-1" role="status" aria-live="polite">
+                  Copied
+                </span>
+              </div>
+            </div>
+
+            <!-- 8-Row High-Density Accounting Table (Horizontally Scrollable on Mobile) -->
+            <div class="print-table-wrap border border-hairline rounded-[12px] overflow-hidden bg-canvas">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse min-w-[920px]">
+                  <thead>
+                    <tr class="bg-stage border-b border-hairline text-[11px] num uppercase tracking-[0.04em] text-ink-muted">
+                      <th class="py-3 px-3 whitespace-nowrap">Doc ID</th>
+                      <th class="py-3 px-3 whitespace-nowrap">Date</th>
+                      <th class="py-3 px-3">Line Description</th>
+                      <th class="py-3 px-3 text-right whitespace-nowrap">Gross</th>
+                      <th class="py-3 px-3 text-right whitespace-nowrap">Eligible</th>
+                      <th class="py-3 px-3 text-right whitespace-nowrap">Earned</th>
+                      <th class="py-3 px-3 text-right whitespace-nowrap">Paid</th>
+                      <th class="py-3 px-3 text-right whitespace-nowrap">Variance</th>
+                      <th class="py-3 px-3 whitespace-nowrap">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="audit-tbody" class="divide-y divide-hairline text-[13px]">
+                    <!-- Populated via JS -->
+                  </tbody>
+                  <tfoot id="audit-tfoot" class="border-t-2 border-hairline-strong bg-stage text-[13px] font-medium">
+                    <!-- Populated via JS -->
+                  </tfoot>
+                </table>
+              </div>
+
+              <!-- Docked Audit Note Inspector (Pre-selected on INV-48291, Keyboard Accessible) -->
+              <div id="audit-inspector" class="no-print border-t border-hairline bg-stage/75 px-5 py-5" aria-live="polite">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-3.5 mb-4 border-b border-hairline">
+                  <div class="flex flex-wrap items-center gap-2.5">
+                    <span class="num text-[11px] uppercase tracking-[0.06em] text-ink-muted">Audit Note Inspector</span>
+                    <span class="text-hairline-strong" aria-hidden="true">|</span>
+                    <span id="insp-id-date" class="num text-[13px] font-medium text-ink-primary">INV-48291 &middot; 2026-08-04</span>
+                    <span id="insp-badge"></span>
+                  </div>
+                  <div class="flex items-center gap-3">
+                    <span class="text-[12px] text-ink-muted hidden sm:inline">Select any row or press Enter / Space to inspect</span>
+                    <button id="btn-toggle-inspector" type="button" class="text-[12px] font-medium text-indigoBrand hover:text-indigoBrand-hover cursor-pointer">
+                      Hide note
+                    </button>
+                  </div>
+                </div>
+
+                <div id="insp-body" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 text-[13px]">
+                  <div>
+                    <div class="num text-[11px] uppercase tracking-[0.04em] text-ink-muted mb-1">Contract Clause Ref</div>
+                    <p id="insp-clause" class="text-ink-primary leading-relaxed"></p>
+                  </div>
+                  <div>
+                    <div class="num text-[11px] uppercase tracking-[0.04em] text-ink-muted mb-1">ERP Proof Note</div>
+                    <p id="insp-proof" class="text-ink-secondary leading-relaxed"></p>
+                  </div>
+                  <div>
+                    <div class="num text-[11px] uppercase tracking-[0.04em] text-ink-muted mb-1">Math Breakdown</div>
+                    <p id="insp-math" class="num text-[12px] text-ink-primary leading-relaxed"></p>
+                  </div>
+                  <div>
+                    <div class="num text-[11px] uppercase tracking-[0.04em] text-ink-muted mb-1">G/L Accrual Action</div>
+                    <p id="insp-action" class="text-ink-secondary leading-relaxed"></p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Print-Only Exception Justifications & Controller / Purchasing Sign-Off -->
+            <div class="print-only mt-5 space-y-4">
+              <div class="border border-ink-primary p-3 text-[8.5pt]">
+                <div class="font-medium text-ink-primary mb-1.5">Exception Justifications &mdash; Claim Packet #EX-2026-Q3</div>
+                <ul class="space-y-1 text-ink-secondary">
+                  <li><strong class="num text-ink-primary">INV-48291 ($4,200.00):</strong> Contract &sect;4.2 excludes freight charges ($3,200.00 LTL) only, not equipment lines on the same invoice. Vendor excluded the entire $143,200.00 invoice instead of backing out $3,200.00 freight ($140,000.00 &times; 3.0% = $4,200.00 due).</li>
+                  <li><strong class="num text-ink-primary">INV-48410 ($1,650.00):</strong> Cumulative eligible Q3 volume reached $688,000.00, clearing the $650,000.00 Tier 2 retroactive threshold (3.0%). Vendor statement applied prior Tier 1 rate of 1.5% ($1,650.00 paid vs. $3,300.00 earned).</li>
+                  <li><strong class="num text-ink-primary">INV-48487 ($600.00):</strong> Vendor flagged $20,000.00 sub-line as SPA net-priced promo. ERP PO #88214 confirms standard into-stock wholesale pricing eligible under &sect;2.1 ($1,920.00 earned vs. $1,320.00 paid).</li>
+                </ul>
+              </div>
+
+              <div class="grid grid-cols-3 gap-6 pt-3 border-t border-ink-primary text-[8.5pt]">
+                <div>
+                  <div class="text-ink-muted mb-5">Controller Sign-Off</div>
+                  <div class="border-b border-ink-primary h-4"></div>
+                  <div class="text-ink-muted mt-1">Name, Signature &amp; Date</div>
+                </div>
+                <div>
+                  <div class="text-ink-muted mb-5">Purchasing / Vendor Relations Sign-Off</div>
+                  <div class="border-b border-ink-primary h-4"></div>
+                  <div class="text-ink-muted mt-1">Name, Signature &amp; Date</div>
+                </div>
+                <div>
+                  <div class="text-ink-muted mb-1">Claim Summary</div>
+                  <div class="num font-medium text-ink-primary">Credit Memo Requested: $6,450.00</div>
+                  <div class="text-ink-secondary mt-1">Supporting PO #88214 &amp; ERP ledger CSV attached</div>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         5. HOW IT WORKS (#how-it-works — NUMERIC FLAT ARCHITECTURAL 3-COL GRID)
+    ========================================================================== -->
+    <section id="how-it-works" class="bg-canvas py-20 sm:py-24 lg:py-[104px]">
+      <div class="max-w-[1160px] mx-auto px-4 sm:px-6">
+        <div class="max-w-[56ch] mb-14">
+          <div class="num text-[12px] uppercase tracking-[0.06em] text-ink-muted mb-3">
+            02 / Workflow
+          </div>
+          <h2 class="display-serif text-[2rem] sm:text-[2.5rem] text-ink-primary">
+            Built around the close calendar you already run.
+          </h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 border-t border-hairline">
+          <!-- Step 01 -->
+          <div class="pt-7 pb-6 md:pr-8 md:border-r border-b md:border-b-0 border-hairline">
+            <div class="num text-[13px] font-medium text-indigoBrand mb-4">01</div>
+            <h3 class="text-[17px] font-medium text-ink-primary mb-2.5">
+              Drop in raw ERP purchase exports
+            </h3>
+            <p class="text-[15px] text-ink-secondary leading-[1.6]">
+              Upload purchase history CSVs straight from Prophet 21, Eclipse, Infor SX.e, or QuickBooks Enterprise without IT integration projects.
+            </p>
+          </div>
+
+          <!-- Step 02 -->
+          <div class="pt-7 pb-6 md:px-8 md:border-r border-b md:border-b-0 border-hairline">
+            <div class="num text-[13px] font-medium text-indigoBrand mb-4">02</div>
+            <h3 class="text-[17px] font-medium text-ink-primary mb-2.5">
+              Encode exact supplier contract rules
+            </h3>
+            <p class="text-[15px] text-ink-secondary leading-[1.6]">
+              Configure retroactive vs. incremental tiers, non-calendar HVAC seasons (e.g., June&ndash;May), buying-group pass-throughs, and excluded freight, tax, or RMA lines.
+            </p>
+          </div>
+
+          <!-- Step 03 -->
+          <div class="pt-7 pb-2 md:pb-6 md:pl-8">
+            <div class="num text-[13px] font-medium text-indigoBrand mb-4">03</div>
+            <h3 class="text-[17px] font-medium text-ink-primary mb-2.5">
+              Close with audit-ready dispute packets
+            </h3>
+            <p class="text-[15px] text-ink-secondary leading-[1.6]">
+              Flag tier cliffs 30&ndash;60 days before deadline and export line-item Excel/PDF reconciliation packs citing exact invoice numbers for your supplier rep.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         6. DATA CONFIDENTIALITY & SECURITY SPECIFICATION (#confidentiality)
+    ========================================================================== -->
+    <section id="confidentiality" class="bg-stage border-y border-hairline py-20 sm:py-24 lg:py-[104px]">
+      <div class="max-w-[1160px] mx-auto px-4 sm:px-6">
+        <div class="max-w-[58ch] mb-12">
+          <div class="num text-[12px] uppercase tracking-[0.06em] text-ink-muted mb-3">
+            03 / Data Confidentiality
+          </div>
+          <h2 class="display-serif text-[2rem] sm:text-[2.5rem] text-ink-primary">
+            Your supplier pricing never becomes someone else's leverage.
+          </h2>
+        </div>
+
+        <!-- Clean 3-Row Architectural Specification Ledger -->
+        <div class="border-t border-hairline divide-y divide-hairline">
+          <div class="py-7 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-8 items-baseline">
+            <div class="md:col-span-4 text-[15px] font-medium text-ink-primary">
+              Zero-upload browser math
+            </div>
+            <div class="md:col-span-8 text-[15px] text-ink-secondary leading-[1.65] max-w-[64ch]">
+              The Tier-Cliff Analyzer on this page executes strictly in local browser memory. No numbers leave your computer.
+            </div>
+          </div>
+
+          <div class="py-7 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-8 items-baseline">
+            <div class="md:col-span-4 text-[15px] font-medium text-ink-primary">
+              Anonymized audits supported
+            </div>
+            <div class="md:col-span-8 text-[15px] text-ink-secondary leading-[1.65] max-w-[64ch]">
+              For your free 1-supplier audit, replace manufacturer names with <span class="num text-[13px] text-ink-primary">Vendor 01</span> and strip SKU descriptions. We only need invoice IDs, dates, line totals, and tier rules.
+            </div>
+          </div>
+
+          <div class="py-7 grid grid-cols-1 md:grid-cols-12 gap-3 md:gap-8 items-baseline">
+            <div class="md:col-span-4 text-[15px] font-medium text-ink-primary">
+              Mutual NDA &amp; zero data retention
+            </div>
+            <div class="md:col-span-8 text-[15px] text-ink-secondary leading-[1.65] max-w-[64ch]">
+              Every pilot audit begins with a plain-English mutual NDA. Source spreadsheets are deleted upon written request once your reconciliation pack is delivered.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         7. FOUNDING DISTRIBUTOR PILOT & AUDIT REQUEST (#pilot)
+    ========================================================================== -->
+    <section id="pilot" class="bg-canvas py-20 sm:py-24 lg:py-[104px]">
+      <div class="max-w-[1160px] mx-auto px-4 sm:px-6">
+        <div class="max-w-[58ch] mb-12">
+          <div class="num text-[12px] uppercase tracking-[0.06em] text-ink-muted mb-3">
+            04 / Founding Pilot
+          </div>
+          <h2 class="display-serif text-[2rem] sm:text-[2.5rem] text-ink-primary">
+            Prove the recovery on one supplier before paying a dollar.
+          </h2>
+        </div>
+
+        <!-- Single Elevated Two-Column Architectural Card -->
+        <div class="rounded-[12px] border border-hairline bg-canvas overflow-hidden">
+          <div class="grid grid-cols-1 lg:grid-cols-12">
+
+            <!-- Left Column (5 cols): Transparent 2-Step Commercial Terms -->
+            <div class="lg:col-span-5 bg-stage p-6 sm:p-8 lg:p-10 border-b lg:border-b-0 lg:border-r border-hairline flex flex-col justify-between gap-8">
+              <div class="space-y-8">
+                <div>
+                  <div class="flex items-baseline justify-between gap-3 mb-2">
+                    <h3 class="text-[16px] font-medium text-ink-primary">Step 1 &mdash; Free 1-Supplier Rebate Audit</h3>
+                    <span class="num text-[14px] font-medium text-verified-ink whitespace-nowrap">$0</span>
+                  </div>
+                  <p class="text-[14px] text-ink-secondary leading-[1.65]">
+                    Send one past-year supplier purchase export (anonymized if preferred) and tier summary. Receive a complete line-item variance report and tier-cliff schedule within 3 business days.
+                  </p>
+                </div>
+
+                <div class="pt-7 border-t border-hairline">
+                  <div class="flex items-baseline justify-between gap-3 mb-2">
+                    <h3 class="text-[16px] font-medium text-ink-primary">Step 2 &mdash; Optional Ongoing Tracking</h3>
+                    <span class="num text-[14px] font-medium text-ink-primary whitespace-nowrap">$249/mo</span>
+                  </div>
+                  <p class="text-[14px] text-ink-secondary leading-[1.65]">
+                    Only if we prove real recoverable cash or clear close-time savings. Month-to-month, zero setup fee, cancel anytime. Covers up to 15 supplier agreements (or custom volume for multi-branch distributors).
+                  </p>
+                </div>
+              </div>
+
+              <div class="pt-6 border-t border-hairline text-[13px] text-ink-muted leading-relaxed">
+                No annual lock-in. No sales deck gates. We start with one spreadsheet from your last closed quarter or year.
+              </div>
+            </div>
+
+            <!-- Right Column (7 cols): Clean Audit Request Form -->
+            <div class="lg:col-span-7 p-6 sm:p-8 lg:p-10 bg-canvas">
+              <form id="pilot-audit-form" novalidate class="space-y-4">
+                <div id="pilot-error" class="hidden p-3 rounded-[8px] bg-variance-bg border border-variance-ink/20 text-[13px] text-variance-ink" role="alert">
+                  Please enter a valid work email address to prepare your audit request.
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label for="pilot-email" class="block text-[13px] font-medium text-ink-primary mb-1.5">
+                      Work Email <span class="text-variance-ink">*</span>
+                    </label>
+                    <input
+                      id="pilot-email"
+                      name="email"
+                      type="email"
+                      required
+                      autocomplete="email"
+                      placeholder="controller@distributor.com"
+                      class="w-full h-10 px-3 rounded-[8px] border border-hairline-strong bg-canvas text-[14px] text-ink-primary placeholder:text-ink-muted/70 focus:border-indigoBrand focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label for="pilot-company" class="block text-[13px] font-medium text-ink-secondary mb-1.5">
+                      Company / Role <span class="text-ink-muted font-normal">(optional)</span>
+                    </label>
+                    <input
+                      id="pilot-company"
+                      name="company"
+                      type="text"
+                      placeholder="e.g., Controller, Tri-State Supply"
+                      class="w-full h-10 px-3 rounded-[8px] border border-hairline-strong bg-canvas text-[14px] text-ink-primary placeholder:text-ink-muted/70 focus:border-indigoBrand focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label for="pilot-vertical" class="block text-[13px] font-medium text-ink-secondary mb-1.5">Primary Vertical</label>
+                    <select id="pilot-vertical" name="vertical" class="w-full h-10 px-3 rounded-[8px] border border-hairline-strong bg-canvas text-[14px] text-ink-primary focus:border-indigoBrand focus:outline-none">
+                      <option value="HVAC">HVAC</option>
+                      <option value="Electrical">Electrical</option>
+                      <option value="Plumbing">Plumbing</option>
+                      <option value="Multi-Line Wholesale">Multi-Line Wholesale</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label for="pilot-erp" class="block text-[13px] font-medium text-ink-secondary mb-1.5">ERP / Accounting Export</label>
+                    <select id="pilot-erp" name="erp" class="w-full h-10 px-3 rounded-[8px] border border-hairline-strong bg-canvas text-[14px] text-ink-primary focus:border-indigoBrand focus:outline-none">
+                      <option value="Prophet 21">Prophet 21</option>
+                      <option value="Eclipse">Eclipse</option>
+                      <option value="Infor SX.e">Infor SX.e</option>
+                      <option value="QuickBooks Enterprise">QuickBooks Enterprise</option>
+                      <option value="NetSuite / Other">NetSuite / Other</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label for="pilot-agreements" class="block text-[13px] font-medium text-ink-secondary mb-1.5">Active Agreements</label>
+                    <select id="pilot-agreements" name="agreements" class="w-full h-10 px-3 rounded-[8px] border border-hairline-strong bg-canvas text-[14px] text-ink-primary focus:border-indigoBrand focus:outline-none">
+                      <option value="1–15">1&ndash;15</option>
+                      <option value="16–40" selected>16&ndash;40</option>
+                      <option value="40+">40+</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="pilot-note" class="block text-[13px] font-medium text-ink-secondary mb-1.5">
+                    Note <span class="text-ink-muted font-normal">(optional &mdash; e.g., non-calendar HVAC season, buying group)</span>
+                  </label>
+                  <textarea
+                    id="pilot-note"
+                    name="note"
+                    rows="3"
+                    placeholder="Optional details about the supplier program or upcoming close deadline..."
+                    class="w-full px-3 py-2.5 rounded-[8px] border border-hairline-strong bg-canvas text-[14px] text-ink-primary placeholder:text-ink-muted/70 focus:border-indigoBrand focus:outline-none resize-y"
+                  ></textarea>
+                </div>
+
+                <div class="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <button
+                    id="pilot-submit-btn"
+                    type="submit"
+                    class="h-11 px-5 rounded-[8px] bg-ink-primary hover:bg-[#2A2A3B] text-white text-[14px] font-medium transition-colors cursor-pointer"
+                  >
+                    Request free 1-supplier audit
+                  </button>
+                  <span class="text-[12px] text-ink-muted">Mutual NDA + anonymized CSV template included</span>
+                </div>
+              </form>
+
+              <!-- Inline Confirmation Panel (Audit Request Brief) -->
+              <div id="pilot-confirm-panel" class="hidden space-y-4">
+                <div class="p-4 rounded-[8px] bg-verified-bg border border-verified-ink/20">
+                  <div class="flex items-center gap-2 text-[14px] font-medium text-verified-ink">
+                    <span class="w-2 h-2 rounded-full bg-verified-ink" aria-hidden="true"></span>
+                    <span id="pilot-confirm-title">Audit Request Brief ready</span>
+                  </div>
+                  <p id="pilot-confirm-sub" class="text-[13px] text-ink-secondary mt-1 leading-relaxed">
+                    Copy your formatted brief below to request your 1-page mutual NDA and anonymized CSV template.
+                  </p>
+                </div>
+
+                <pre id="pilot-brief-output" class="num p-4 rounded-[8px] bg-stage border border-hairline text-[12px] text-ink-primary whitespace-pre-wrap leading-relaxed overflow-x-auto"></pre>
+
+                <div class="flex flex-wrap items-center gap-3">
+                  <button id="btn-copy-brief" type="button" class="h-10 px-4 rounded-[8px] bg-ink-primary hover:bg-[#2A2A3B] text-white text-[13px] font-medium transition-colors cursor-pointer">
+                    Copy Audit Brief
+                  </button>
+                  <button id="btn-edit-pilot" type="button" class="text-[13px] font-medium text-indigoBrand hover:text-indigoBrand-hover transition-colors cursor-pointer">
+                    Edit request
+                  </button>
+                  <span id="brief-copied-status" class="hidden text-[12px] font-medium text-verified-ink ml-auto" role="status" aria-live="polite">
+                    Copied to clipboard
+                  </span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- =========================================================================
+       8. CLEAN MINIMAL FOOTER
+  ========================================================================== -->
+  <footer class="bg-canvas border-t border-hairline py-10">
+    <div class="max-w-[1160px] mx-auto px-4 sm:px-6 flex flex-col md:flex-row md:items-center justify-between gap-4 text-[13px] text-ink-muted">
+      <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <span class="font-medium text-ink-primary">NetBack</span>
+        <span aria-hidden="true">&middot;</span>
+        <span>Supplier rebate reconciliation for independent wholesale distributors</span>
+        <span aria-hidden="true">&middot;</span>
+        <span>&copy; 2026 NetBack</span>
+      </div>
+      <nav class="flex flex-wrap items-center gap-6" aria-label="Footer navigation">
+        <a href="#workspace" class="hover:text-ink-primary transition-colors">Workspace</a>
+        <a href="#how-it-works" class="hover:text-ink-primary transition-colors">How it works</a>
+        <a href="#confidentiality" class="hover:text-ink-primary transition-colors">Confidentiality</a>
+        <a href="#pilot" class="hover:text-ink-primary transition-colors">Pilot</a>
+      </nav>
+    </div>
+  </footer>
+
+  <!-- =========================================================================
+       APPLICATION LOGIC — 100% LOCAL BROWSER EXECUTION
+  ========================================================================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* -----------------------------------------------------------------------
+         LIVE FORM ENDPOINT CONFIGURATION
+         Paste a Web3Forms, Formspree, or Cloudflare Worker endpoint URL here to
+         POST audit requests as JSON. Leave empty ('') for instant day-1 local
+         Audit Request Brief confirmation mode.
+      ----------------------------------------------------------------------- */
+      const AUDIT_FORM_ENDPOINT = 'https://api.web3forms.com/submit';
+      const WEB3FORMS_ACCESS_KEY = '83a90384-9e62-4045-8dda-652311d18839';
+
+      /* -----------------------------------------------------------------------
+         ACCOUNTING FORMATTERS & SAFE CLIPBOARD HELPER (IFRAME-COMPATIBLE)
+      ----------------------------------------------------------------------- */
+      function fmtCurrency(val, decimals = 2) {
+        const n = Number.isFinite(val) ? val : 0;
+        const absStr = Math.abs(n).toLocaleString('en-US', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals,
+        });
+        if (n < -0.0001) return `($${absStr})`;
+        return `$${absStr}`;
+      }
+
+      function fmtSignedCurrency(val, decimals = 0) {
+        const n = Number.isFinite(val) ? val : 0;
+        const absStr = Math.abs(n).toLocaleString('en-US', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals,
+        });
+        if (n > 0.0001) return `+$${absStr}`;
+        if (n < -0.0001) return `($${absStr})`;
+        return `$${absStr}`;
+      }
+
+      function fmtPercent(val, decimals = 1) {
+        const n = Number.isFinite(val) ? val : 0;
+        return `${n.toFixed(decimals)}%`;
+      }
+
+      function copyToClipboard(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '-9999px';
+          ta.style.left = '-9999px';
+          document.body.appendChild(ta);
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          const copied = document.execCommand('copy');
+          document.body.removeChild(ta);
+          return copied;
+        } catch (err) {
+          console.error('Clipboard copy failed:', err);
+          return false;
+        }
+      }
+
+      /* -----------------------------------------------------------------------
+         STICKY HEADER BLUR ON SCROLL + MOBILE NAV + FOCUS SCROLL HELPERS
+      ----------------------------------------------------------------------- */
+      const siteHeader = document.getElementById('site-header');
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (window.scrollY > 12) {
+            siteHeader.classList.add('nav-scrolled');
+          } else {
+            siteHeader.classList.remove('nav-scrolled');
+          }
+        },
+        { passive: true }
+      );
+
+      const mobileBtn = document.getElementById('mobile-menu-btn');
+      const mobileMenu = document.getElementById('mobile-menu');
+      const mobileOpenIcon = document.getElementById('mobile-icon-open');
+      const mobileCloseIcon = document.getElementById('mobile-icon-close');
+
+      function setMobileMenu(open) {
+        mobileMenu.classList.toggle('hidden', !open);
+        mobileOpenIcon.classList.toggle('hidden', open);
+        mobileCloseIcon.classList.toggle('hidden', !open);
+        mobileBtn.setAttribute('aria-expanded', String(open));
+      }
+
+      mobileBtn.addEventListener('click', () => {
+        const isOpen = mobileBtn.getAttribute('aria-expanded') === 'true';
+        setMobileMenu(!isOpen);
+      });
+
+      document.querySelectorAll('.mobile-nav-link').forEach((link) => {
+        link.addEventListener('click', () => setMobileMenu(false));
+      });
+
+      function scrollToPilotAndFocus(prefillEmail) {
+        const pilotSection = document.getElementById('pilot');
+        const emailField = document.getElementById('pilot-email');
+        const companyField = document.getElementById('pilot-company');
+        const pilotForm = document.getElementById('pilot-audit-form');
+        const confirmPanel = document.getElementById('pilot-confirm-panel');
+
+        // Ensure form is visible if previously submitted
+        confirmPanel.classList.add('hidden');
+        pilotForm.classList.remove('hidden');
+
+        if (prefillEmail && emailField) {
+          emailField.value = prefillEmail;
+        }
+
+        pilotSection.scrollIntoView({ behavior: 'smooth' });
+        setTimeout(() => {
+          if (prefillEmail && companyField) {
+            companyField.focus({ preventScroll: true });
+          } else if (emailField) {
+            emailField.focus({ preventScroll: true });
+          }
+        }, 420);
+      }
+
+      document.getElementById('nav-audit-cta').addEventListener('click', () => {
+        scrollToPilotAndFocus('');
+      });
+
+      document.getElementById('mobile-audit-cta').addEventListener('click', () => {
+        setMobileMenu(false);
+        scrollToPilotAndFocus('');
+      });
+
+      /* Hero Mercury-Style Inline Capture Bar */
+      document.getElementById('hero-capture-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const heroEmail = document.getElementById('hero-email-input').value.trim();
+        scrollToPilotAndFocus(heroEmail);
+      });
+
+      /* -----------------------------------------------------------------------
+         WORKSPACE PRIMARY TABS (TIER-CLIFF ANALYZER vs Q3 STATEMENT AUDIT)
+      ----------------------------------------------------------------------- */
+      const tabBtnCliff = document.getElementById('tab-btn-cliff');
+      const tabBtnAudit = document.getElementById('tab-btn-audit');
+      const panelCliff = document.getElementById('panel-cliff');
+      const panelAudit = document.getElementById('panel-audit');
+
+      function activateWorkspaceTab(tab) {
+        const isCliff = tab === 'cliff';
+        panelCliff.classList.toggle('hidden', !isCliff);
+        panelAudit.classList.toggle('hidden', isCliff);
+
+        tabBtnCliff.setAttribute('aria-selected', String(isCliff));
+        tabBtnAudit.setAttribute('aria-selected', String(!isCliff));
+
+        tabBtnCliff.className = isCliff
+          ? 'px-3.5 py-2 rounded-[8px] text-[13px] sm:text-[14px] font-medium bg-canvas text-indigoBrand border border-hairline transition-colors whitespace-nowrap cursor-pointer'
+          : 'px-3.5 py-2 rounded-[8px] text-[13px] sm:text-[14px] font-medium text-ink-secondary hover:text-ink-primary border border-transparent transition-colors whitespace-nowrap cursor-pointer';
+
+        tabBtnAudit.className = !isCliff
+          ? 'inline-flex items-center gap-2 px-3.5 py-2 rounded-[8px] text-[13px] sm:text-[14px] font-medium bg-canvas text-indigoBrand border border-hairline transition-colors whitespace-nowrap cursor-pointer'
+          : 'inline-flex items-center gap-2 px-3.5 py-2 rounded-[8px] text-[13px] sm:text-[14px] font-medium text-ink-secondary hover:text-ink-primary border border-transparent transition-colors whitespace-nowrap cursor-pointer';
+      }
+
+      tabBtnCliff.addEventListener('click', () => activateWorkspaceTab('cliff'));
+      tabBtnAudit.addEventListener('click', () => activateWorkspaceTab('audit'));
+
+      /* Hero Snapshot Link -> Switches Directly to Q3 Audit Tab & Scrolls */
+      document.getElementById('hero-inspect-workpaper-btn').addEventListener('click', () => {
+        activateWorkspaceTab('audit');
+        ensureInspectorOpen();
+        document.getElementById('workspace').scrollIntoView({ behavior: 'smooth' });
+      });
+
+      /* -----------------------------------------------------------------------
+         TAB 1: TIER-CLIFF ANALYZER + PROGRESSIVE DISCLOSURE ACCORDIONS
+      ----------------------------------------------------------------------- */
+      const cliffPresets = {
+        hvac: {
+          ytd: 985000,
+          threshold: 1000000,
+          currRate: 1.5,
+          nextRate: 3.0,
+          days: 24,
+          structure: 'retroactive',
+        },
+        electrical: {
+          ytd: 1455000,
+          threshold: 1500000,
+          currRate: 2.0,
+          nextRate: 3.25,
+          days: 19,
+          structure: 'retroactive',
+        },
+        plumbing: {
+          ytd: 725000,
+          threshold: 750000,
+          currRate: 2.25,
+          nextRate: 3.75,
+          days: 31,
+          structure: 'incremental',
+        },
+      };
+
+      let tierStructure = 'retroactive';
+
+      const tcInputs = {
+        ytd: document.getElementById('tc-ytd'),
+        threshold: document.getElementById('tc-threshold'),
+        currRate: document.getElementById('tc-curr-rate'),
+        nextRate: document.getElementById('tc-next-rate'),
+        days: document.getElementById('tc-days'),
+      };
+
+      const btnRetro = document.getElementById('struct-retro');
+      const btnInc = document.getElementById('struct-inc');
+
+      function clearPresetActiveState() {
+        document.querySelectorAll('.preset-btn').forEach((b) => {
+          b.className = 'preset-btn pb-1.5 -mb-[17px] border-b-2 border-transparent text-[13px] font-medium text-ink-secondary hover:text-ink-primary transition-colors cursor-pointer';
+        });
+      }
+
+      function setTierStructure(mode) {
+        tierStructure = mode;
+        const isRetro = mode === 'retroactive';
+        btnRetro.className = isRetro
+          ? 'py-2 px-2.5 rounded-[6px] text-[13px] font-medium bg-canvas text-indigoBrand border border-hairline transition-colors cursor-pointer'
+          : 'py-2 px-2.5 rounded-[6px] text-[13px] font-medium text-ink-secondary hover:text-ink-primary border border-transparent transition-colors cursor-pointer';
+        btnInc.className = !isRetro
+          ? 'py-2 px-2.5 rounded-[6px] text-[13px] font-medium bg-canvas text-indigoBrand border border-hairline transition-colors cursor-pointer'
+          : 'py-2 px-2.5 rounded-[6px] text-[13px] font-medium text-ink-secondary hover:text-ink-primary border border-transparent transition-colors cursor-pointer';
+        recalculateTierCliff();
+      }
+
+      btnRetro.addEventListener('click', () => {
+        clearPresetActiveState();
+        setTierStructure('retroactive');
+      });
+
+      btnInc.addEventListener('click', () => {
+        clearPresetActiveState();
+        setTierStructure('incremental');
+      });
+
+      document.querySelectorAll('.preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = cliffPresets[btn.dataset.preset];
+          if (!p) return;
+          tcInputs.ytd.value = p.ytd;
+          tcInputs.threshold.value = p.threshold;
+          tcInputs.currRate.value = p.currRate;
+          tcInputs.nextRate.value = p.nextRate;
+          tcInputs.days.value = p.days;
+
+          clearPresetActiveState();
+          btn.className = 'preset-btn pb-1.5 -mb-[17px] border-b-2 border-indigoBrand text-[13px] font-medium text-indigoBrand transition-colors cursor-pointer';
+          setTierStructure(p.structure);
+        });
+      });
+
+      Object.values(tcInputs).forEach((input) => {
+        input.addEventListener('input', () => {
+          clearPresetActiveState();
+          recalculateTierCliff();
+        });
+      });
+
+      function recalculateTierCliff() {
+        const ytd = Math.max(0, parseFloat(tcInputs.ytd.value) || 0);
+        const threshold = Math.max(0, parseFloat(tcInputs.threshold.value) || 0);
+        const currRate = Math.max(0, parseFloat(tcInputs.currRate.value) || 0);
+        const nextRate = Math.max(0, parseFloat(tcInputs.nextRate.value) || 0);
+        const days = Math.max(0, Math.round(parseFloat(tcInputs.days.value) || 0));
+        const isRetro = tierStructure === 'retroactive';
+
+        const progLabel = document.getElementById('tc-progress-label');
+        const progBar = document.getElementById('tc-progress-bar');
+
+        const kpiSpend = document.getElementById('kpi-spend-needed');
+        const kpiUnlocked = document.getElementById('kpi-rebate-unlocked');
+        const kpiReturn = document.getElementById('kpi-effective-return');
+
+        const memoDot = document.getElementById('memo-dot');
+        const memoTitle = document.getElementById('memo-title');
+        const memoBody = document.getElementById('memo-body');
+
+        const lblA = document.getElementById('trail-lbl-a');
+        const lblB = document.getElementById('trail-lbl-b');
+        const fA = document.getElementById('trail-f-a');
+        const fB = document.getElementById('trail-f-b');
+        const fC = document.getElementById('trail-f-c');
+        const fD = document.getElementById('trail-f-d');
+        const fE = document.getElementById('trail-f-e');
+        const fF = document.getElementById('trail-f-f');
+
+        const vA = document.getElementById('trail-v-a');
+        const vB = document.getElementById('trail-v-b');
+        const vC = document.getElementById('trail-v-c');
+        const vD = document.getElementById('trail-v-d');
+        const vE = document.getElementById('trail-v-e');
+        const vF = document.getElementById('trail-v-f');
+
+        // Progress bar calculation
+        const pct = threshold > 0 ? Math.min(100, (ytd / threshold) * 100) : 0;
+        progBar.style.width = `${pct.toFixed(1)}%`;
+
+        if (threshold <= 0) {
+          progLabel.textContent = 'Enter a threshold > $0';
+          kpiSpend.textContent = '$0';
+          kpiUnlocked.textContent = '$0';
+          kpiUnlocked.className = 'num text-[20px] font-medium text-ink-primary';
+          kpiReturn.textContent = 'N/A';
+
+          lblA.textContent = 'Current Accrued Rebate';
+          lblB.textContent = 'Total Rebate at Next Tier Threshold';
+          fA.textContent = `${fmtCurrency(ytd)} × ${fmtPercent(currRate, 2)}`;
+          fB.textContent = 'Threshold not specified';
+          fC.textContent = '$0.00';
+          fD.textContent = '$0.00';
+          fE.textContent = '$0.00';
+          fF.textContent = 'N/A';
+
+          const acc = ytd * (currRate / 100);
+          vA.textContent = fmtCurrency(acc);
+          vB.textContent = '$0.00';
+          vC.textContent = '$0.00';
+          vD.textContent = '$0.00';
+          vE.textContent = '$0.00';
+          vE.className = 'num py-2.5 px-3.5 text-right text-ink-primary';
+          vF.textContent = 'N/A';
+
+          memoDot.className = 'w-1.5 h-1.5 rounded-full bg-ink-muted flex-shrink-0';
+          memoTitle.textContent = 'Threshold required';
+          memoBody.textContent = 'Enter a positive next-tier volume threshold to evaluate pull-forward economics.';
+          return;
+        }
+
+        const spendNeeded = Math.max(0, threshold - ytd);
+        const alreadyCleared = ytd >= threshold;
+
+        if (alreadyCleared) {
+          progLabel.textContent = '100.0% · Tier 2 cleared';
+          let accrued = 0;
+
+          if (isRetro) {
+            accrued = ytd * (nextRate / 100);
+            lblA.textContent = 'Current Accrued Rebate (Tier 2 Retroactive Active)';
+            lblB.textContent = 'Total Rebate at Current YTD Volume';
+            fA.textContent = `${fmtCurrency(ytd)} × ${fmtPercent(nextRate, 2)}`;
+            fB.textContent = `${fmtCurrency(ytd)} × ${fmtPercent(nextRate, 2)}`;
+          } else {
+            accrued = threshold * (currRate / 100) + (ytd - threshold) * (nextRate / 100);
+            lblA.textContent = 'Current Accrued Rebate (Incremental Stepped)';
+            lblB.textContent = 'Total Rebate at Current YTD Volume';
+            fA.textContent = `(${fmtCurrency(threshold)} × ${fmtPercent(currRate, 2)}) + (${fmtCurrency(ytd - threshold)} × ${fmtPercent(nextRate, 2)})`;
+            fB.textContent = `Marginal rate of ${fmtPercent(nextRate, 2)} applies above ${fmtCurrency(threshold, 0)}`;
+          }
+
+          kpiSpend.textContent = '$0';
+          kpiUnlocked.textContent = '$0';
+          kpiUnlocked.className = 'num text-[20px] font-medium text-ink-primary';
+          kpiReturn.textContent = 'Cleared';
+
+          fC.textContent = `${fmtCurrency(accrued)} − ${fmtCurrency(accrued)}`;
+          fD.textContent = `max($0, ${fmtCurrency(threshold)} − ${fmtCurrency(ytd)})`;
+          fE.textContent = '$0.00 − $0.00';
+          fF.textContent = 'Threshold cleared';
+
+          vA.textContent = fmtCurrency(accrued);
+          vB.textContent = fmtCurrency(accrued);
+          vC.textContent = '$0.00';
+          vD.textContent = '$0.00';
+          vE.textContent = '$0.00';
+          vE.className = 'num py-2.5 px-3.5 text-right text-ink-primary';
+          vF.textContent = 'Cleared';
+
+          memoDot.className = 'w-1.5 h-1.5 rounded-full bg-verified-ink flex-shrink-0';
+          memoTitle.textContent = 'Controller memo — Tier 2 already cleared';
+          memoBody.textContent =
+            `YTD qualifying spend sits ${fmtCurrency(ytd - threshold, 0)} above the ${fmtCurrency(threshold, 0)} threshold, with ${fmtCurrency(accrued)} accrued to date. ` +
+            `No pull-forward order is needed; focus on ensuring the vendor remittance applies ${fmtPercent(nextRate, 2)} accurately at period close.`;
+          return;
+        }
+
+        // Below threshold (spendNeeded > 0)
+        progLabel.textContent = `${pct.toFixed(1)}% to Tier 2`;
+
+        const lineA = ytd * (currRate / 100);
+        let lineB = 0;
+
+        if (isRetro) {
+          lblA.textContent = 'Current Accrued Rebate';
+          lblB.textContent = 'Total Rebate at Next Tier Threshold (Retroactive)';
+          lineB = threshold * (nextRate / 100);
+          fB.textContent = `${fmtCurrency(threshold)} × ${fmtPercent(nextRate, 2)}`;
+        } else {
+          lblA.textContent = 'Current Accrued Rebate';
+          lblB.textContent = 'Total Rebate at Threshold (Incremental Above)';
+          lineB = threshold * (currRate / 100);
+          fB.textContent = `${fmtCurrency(threshold)} × ${fmtPercent(currRate, 2)} (then ${fmtPercent(nextRate, 2)} above)`;
+        }
+
+        const lineC = lineB - lineA;
+        const lineD = spendNeeded;
+        const lineE = lineD - lineC;
+        const lineF = lineD > 0 ? (lineC / lineD) * 100 : 0;
+
+        kpiSpend.textContent = fmtCurrency(lineD, 0);
+        kpiUnlocked.textContent = fmtSignedCurrency(lineC, 0);
+        kpiUnlocked.className =
+          lineC > 0
+            ? 'num text-[20px] font-medium text-verified-ink'
+            : 'num text-[20px] font-medium text-ink-primary';
+        kpiReturn.textContent = fmtPercent(lineF, 1);
+
+        fA.textContent = `${fmtCurrency(ytd)} × ${fmtPercent(currRate, 2)}`;
+        fC.textContent = `${fmtCurrency(lineB)} − ${fmtCurrency(lineA)}`;
+        fD.textContent = `max($0, ${fmtCurrency(threshold)} − ${fmtCurrency(ytd)})`;
+        fE.textContent = `${fmtCurrency(lineD)} − ${fmtCurrency(lineC)}`;
+        fF.textContent = `${fmtCurrency(lineC)} ÷ ${fmtCurrency(lineD)}`;
+
+        vA.textContent = fmtCurrency(lineA);
+        vB.textContent = fmtCurrency(lineB);
+        vC.textContent = fmtSignedCurrency(lineC, 2);
+        vD.textContent = fmtCurrency(lineD);
+        vE.textContent = fmtCurrency(lineE);
+        vE.className =
+          lineE < -0.0001
+            ? 'num py-2.5 px-3.5 text-right font-medium text-verified-ink'
+            : 'num py-2.5 px-3.5 text-right text-ink-primary';
+        vF.textContent = fmtPercent(lineF, 2);
+
+        // Dynamic Controller Memo
+        if (nextRate <= currRate) {
+          memoDot.className = 'w-1.5 h-1.5 rounded-full bg-variance-ink flex-shrink-0';
+          memoTitle.textContent = 'Controller memo — Check rate schedule';
+          memoBody.textContent =
+            `Next tier rate (${fmtPercent(nextRate, 2)}) is not above the current rate (${fmtPercent(currRate, 2)}). Verify the supplier program addendum before advancing stock purchases.`;
+        } else if (isRetro && lineF >= 100) {
+          memoDot.className = 'w-1.5 h-1.5 rounded-full bg-verified-ink flex-shrink-0';
+          memoTitle.textContent = 'Controller memo — Rebate exceeds invoice cost';
+          memoBody.textContent =
+            `Pulling forward ${fmtCurrency(lineD, 0)} of routine replenishment stock within the remaining ${days} days unlocks ${fmtCurrency(lineC, 0)} in retroactive rebate cash (${fmtPercent(lineF, 1)} return). ` +
+            `The incremental rebate exceeds the invoice cost of the order by ${fmtCurrency(Math.abs(lineE), 0)}—confirm open PO ship dates before program close.`;
+        } else if (isRetro) {
+          memoDot.className = 'w-1.5 h-1.5 rounded-full bg-indigoBrand flex-shrink-0';
+          memoTitle.textContent = 'Controller memo — Retroactive cliff within reach';
+          memoBody.textContent =
+            `Advancing ${fmtCurrency(lineD, 0)} of fast-turning stock within the next ${days} days unlocks ${fmtCurrency(lineC, 0)} in incremental cash rebate, offsetting ${fmtPercent(lineF, 1)} of the order immediately and lowering net cash outlay to ${fmtCurrency(lineE, 0)}.`;
+        } else {
+          const marginalBump = nextRate - currRate;
+          const extraPer100k = 100000 * (marginalBump / 100);
+          memoDot.className = 'w-1.5 h-1.5 rounded-full bg-ink-muted flex-shrink-0';
+          memoTitle.textContent = 'Controller memo — Incremental tier (no retroactive cliff)';
+          memoBody.textContent =
+            `Under an incremental structure, crossing ${fmtCurrency(threshold, 0)} does not re-rate prior YTD purchases. The ${fmtCurrency(lineD, 0)} bridge order earns ${fmtCurrency(lineC, 0)} at ${fmtPercent(currRate, 2)}; only orders placed above ${fmtCurrency(threshold, 0)} during the remaining ${days} days earn the additional +${fmtPercent(marginalBump, 2)} (${fmtCurrency(extraPer100k, 0)} per $100,000).`;
+        }
+      }
+
+      /* Accordions Wiring */
+      function wireAccordion(btnId, panelId) {
+        const btn = document.getElementById(btnId);
+        const panel = document.getElementById(panelId);
+        btn.addEventListener('click', () => {
+          const expanded = btn.getAttribute('aria-expanded') === 'true';
+          btn.setAttribute('aria-expanded', String(!expanded));
+          panel.classList.toggle('hidden', expanded);
+        });
+      }
+
+      wireAccordion('acc-btn-trail', 'acc-panel-trail');
+      wireAccordion('acc-btn-portfolio', 'acc-panel-portfolio');
+
+      /* Accordion B: Annual Portfolio Leakage Estimator */
+      const pfSpend = document.getElementById('pf-spend');
+      const pfRate = document.getElementById('pf-rate');
+      const pfBand = document.getElementById('pf-band');
+
+      function recalculatePortfolio() {
+        const spend = Math.max(0, parseFloat(pfSpend.value) || 0);
+        const rate = Math.max(0, parseFloat(pfRate.value) || 0);
+        const [lowPct, highPct] = (pfBand.value || '5-15').split('-').map(Number);
+
+        const expected = spend * (rate / 100);
+        const lowLeak = expected * (lowPct / 100);
+        const highLeak = expected * (highPct / 100);
+        const lowSales = lowLeak / 0.05;
+        const highSales = highLeak / 0.05;
+
+        document.getElementById('pf-out-expected').textContent = fmtCurrency(expected, 0);
+        document.getElementById('pf-out-band').textContent = `${fmtCurrency(lowLeak, 0)} – ${fmtCurrency(highLeak, 0)} / yr`;
+        document.getElementById('pf-out-sales').textContent = `${fmtCurrency(lowSales, 0)} – ${fmtCurrency(highSales, 0)}`;
+      }
+
+      [pfSpend, pfRate, pfBand].forEach((el) => {
+        el.addEventListener('input', recalculatePortfolio);
+        el.addEventListener('change', recalculatePortfolio);
+      });
+
+      /* -----------------------------------------------------------------------
+         TAB 2: Q3 STATEMENT AUDIT WORKPAPER (#EX-2026-Q3) — PENNY-EXACT 8 ROWS
+      ----------------------------------------------------------------------- */
+      const auditRows = [
+        {
+          id: 'INV-48102',
+          date: '2026-07-08',
+          desc: '5-Ton Commercial Condensing Units',
+          gross: 140000.00,
+          eligible: 140000.00,
+          earned: 4200.00,
+          paid: 4200.00,
+          variance: 0.00,
+          status: 'verified',
+          statusLabel: 'Verified',
+          clause: '§2.1 — Core into-stock commercial HVAC equipment qualifies at 3.0% Tier 2 retroactive rate.',
+          proof: 'ERP Purchase Ledger ties out cleanly to vendor remittance statement line #1 ($140,000.00 eligible).',
+          math: '$140,000.00 × 3.0% − $4,200.00 = $0.00',
+          action: 'No adjustment required. Tie out directly to Q3 rebate receivable G/L account.',
+        },
+        {
+          id: 'INV-48219',
+          date: '2026-07-22',
+          desc: 'Variable-Speed Air Handlers',
+          gross: 120000.00,
+          eligible: 120000.00,
+          earned: 3600.00,
+          paid: 3600.00,
+          variance: 0.00,
+          status: 'verified',
+          statusLabel: 'Verified',
+          clause: '§2.1 — Standard wholesale into-stock air handler replenishment qualifies at 3.0%.',
+          proof: 'Vendor statement credited full $120,000.00 eligible subtotal with zero freight or promo exclusions.',
+          math: '$120,000.00 × 3.0% − $3,600.00 = $0.00',
+          action: 'No adjustment required. Verified against Q3 remittance batch.',
+        },
+        {
+          id: 'INV-48291',
+          date: '2026-08-04',
+          desc: 'Packaged Rooftop Units (incl. $3,200 LTL freight)',
+          gross: 143200.00,
+          eligible: 140000.00,
+          earned: 4200.00,
+          paid: 0.00,
+          variance: -4200.00,
+          status: 'exception',
+          statusLabel: 'Exception',
+          clause: '§4.2 — Freight charges ($3,200.00 LTL) are excluded; equipment lines on the same invoice remain fully eligible.',
+          proof: 'Vendor excluded the full $143,200.00 invoice instead of backing out only the $3,200.00 LTL freight line. Attach itemized ERP invoice.',
+          math: '$140,000.00 × 3.0% − $0.00 = ($4,200.00)',
+          action: 'Hold $4,200.00 in Rebate Receivable Dispute sub-ledger; submit itemized invoice with Claim Packet #EX-2026-Q3.',
+        },
+        {
+          id: 'INV-48344',
+          date: '2026-08-19',
+          desc: 'Commercial Heat Pump Coils',
+          gross: 96000.00,
+          eligible: 96000.00,
+          earned: 2880.00,
+          paid: 2880.00,
+          variance: 0.00,
+          status: 'verified',
+          statusLabel: 'Verified',
+          clause: '§2.1 — Qualifying OEM coils credited at full 3.0% earned annual tier.',
+          proof: 'Invoice matches vendor remittance line #4 to the cent ($2,880.00).',
+          math: '$96,000.00 × 3.0% − $2,880.00 = $0.00',
+          action: 'No adjustment required. Archived in Q3 close workpaper.',
+        },
+        {
+          id: 'CM-10418',
+          date: '2026-08-29',
+          desc: 'RMA Credit Memo — Damaged Compressor',
+          gross: -18000.00,
+          eligible: -18000.00,
+          earned: -540.00,
+          paid: -540.00,
+          variance: 0.00,
+          status: 'verified',
+          statusLabel: 'Verified',
+          clause: '§3.3 — Approved RMA credit memos net once against eligible volume in the period issued.',
+          proof: 'Valid return linked to INV-48102; properly netted against eligible spend (-$18,000.00) and accrued rebate (-$540.00).',
+          math: '($18,000.00) × 3.0% − ($540.00) = $0.00',
+          action: 'Confirmed single deduction; no duplicate RMA adjustment detected.',
+        },
+        {
+          id: 'INV-48410',
+          date: '2026-09-09',
+          desc: 'Smart VRF Zoning Controls',
+          gross: 110000.00,
+          eligible: 110000.00,
+          earned: 3300.00,
+          paid: 1650.00,
+          variance: -1650.00,
+          status: 'exception',
+          statusLabel: 'Exception',
+          clause: '§2.3 — Tier 2 retroactive rate (3.0%) applies to all qualifying volume once cumulative eligible spend clears $650,000.00.',
+          proof: 'Cumulative eligible volume reached $688,000.00, clearing the $650,000.00 Tier 2 threshold. Vendor statement applied prior Tier 1 rate of 1.5%.',
+          math: '$110,000.00 × 3.0% − $1,650.00 = ($1,650.00)',
+          action: 'Accrue $1,650.00 tier true-up receivable; cite cumulative $688,000.00 Q3 eligible total in dispute letter.',
+        },
+        {
+          id: 'INV-48487',
+          date: '2026-09-18',
+          desc: 'Ductless Mini-Split Systems (Stock Order)',
+          gross: 64000.00,
+          eligible: 64000.00,
+          earned: 1920.00,
+          paid: 1320.00,
+          variance: -600.00,
+          status: 'exception',
+          statusLabel: 'Exception',
+          clause: '§2.1 — Standard into-stock wholesale replenishment orders qualify in full; only project-specific SPAs are excluded.',
+          proof: 'Vendor flagged $20,000.00 sub-line as SPA net-priced promo. ERP PO #88214 confirms standard into-stock wholesale pricing eligible under §2.1.',
+          math: '$64,000.00 × 3.0% − $1,320.00 = ($600.00)',
+          action: 'Attach ERP PO #88214 confirming non-SPA stock pricing and request $600.00 credit adjustment.',
+        },
+        {
+          id: 'INV-48530',
+          date: '2026-09-26',
+          desc: 'Replacement Blowers & Motors',
+          gross: 36000.00,
+          eligible: 36000.00,
+          earned: 1080.00,
+          paid: 1080.00,
+          variance: 0.00,
+          status: 'verified',
+          statusLabel: 'Verified',
+          clause: '§2.1 — OEM replacement blowers and motors qualify under core into-stock volume rebate.',
+          proof: 'Matched vendor statement line #8 ($36,000.00 eligible at 3.0% = $1,080.00).',
+          math: '$36,000.00 × 3.0% − $1,080.00 = $0.00',
+          action: 'No adjustment required. Reconciled to Q3 remittance.',
+        },
+      ];
+
+      let activeAuditFilter = 'all';
+      let selectedDocId = 'INV-48291';
+      let inspectorVisible = true;
+
+      const auditTbody = document.getElementById('audit-tbody');
+      const auditTfoot = document.getElementById('audit-tfoot');
+      const inspBody = document.getElementById('insp-body');
+      const btnToggleInspector = document.getElementById('btn-toggle-inspector');
+
+      function computeTotals(rows) {
+        return rows.reduce(
+          (acc, r) => {
+            acc.gross += r.gross;
+            acc.eligible += r.eligible;
+            acc.earned += r.earned;
+            acc.paid += r.paid;
+            acc.variance += r.variance;
+            return acc;
+          },
+          { gross: 0, eligible: 0, earned: 0, paid: 0, variance: 0 }
+        );
+      }
+
+      function renderStatusChip(status, label) {
+        if (status === 'exception') {
+          return `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-variance-bg text-variance-ink text-[11px] font-medium whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-variance-ink"></span>${label}</span>`;
+        }
+        return `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-verified-bg text-verified-ink text-[11px] font-medium whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-verified-ink"></span>${label}</span>`;
+      }
+
+      function ensureInspectorOpen() {
+        inspectorVisible = true;
+        inspBody.classList.remove('hidden');
+        btnToggleInspector.textContent = 'Hide note';
+      }
+
+      btnToggleInspector.addEventListener('click', () => {
+        inspectorVisible = !inspectorVisible;
+        inspBody.classList.toggle('hidden', !inspectorVisible);
+        btnToggleInspector.textContent = inspectorVisible ? 'Hide note' : 'Show note';
+      });
+
+      function updateInspector(docId) {
+        const row = auditRows.find((r) => r.id === docId) || auditRows[0];
+        if (!row) return;
+        selectedDocId = row.id;
+
+        document.getElementById('insp-id-date').textContent = `${row.id} · ${row.date}`;
+        document.getElementById('insp-badge').innerHTML = renderStatusChip(row.status, row.statusLabel);
+        document.getElementById('insp-clause').textContent = row.clause;
+        document.getElementById('insp-proof').textContent = row.proof;
+        document.getElementById('insp-math').textContent = row.math;
+        document.getElementById('insp-action').textContent = row.action;
+      }
+
+      function renderAuditTable() {
+        const visible = auditRows.filter((r) => (activeAuditFilter === 'all' ? true : r.status === activeAuditFilter));
+
+        if (!visible.some((r) => r.id === selectedDocId) && visible.length > 0) {
+          selectedDocId = visible[0].id;
+        }
+
+        auditTbody.innerHTML = visible
+          .map((r) => {
+            const isSelected = r.id === selectedDocId;
+            const varClass = r.variance < -0.001 ? 'text-variance-ink font-medium' : 'text-ink-muted';
+
+            return `
+              <tr class="audit-row" tabindex="0" data-doc-id="${r.id}" aria-selected="${isSelected}">
+                <td class="num py-3 px-3 font-medium text-ink-primary whitespace-nowrap">${r.id}</td>
+                <td class="num py-3 px-3 text-ink-muted whitespace-nowrap">${r.date}</td>
+                <td class="py-3 px-3 text-ink-secondary whitespace-nowrap">${r.desc}</td>
+                <td class="num py-3 px-3 text-right text-ink-secondary whitespace-nowrap">${fmtCurrency(r.gross)}</td>
+                <td class="num py-3 px-3 text-right text-ink-primary whitespace-nowrap">${fmtCurrency(r.eligible)}</td>
+                <td class="num py-3 px-3 text-right text-ink-primary whitespace-nowrap">${fmtCurrency(r.earned)}</td>
+                <td class="num py-3 px-3 text-right text-ink-secondary whitespace-nowrap">${fmtCurrency(r.paid)}</td>
+                <td class="num py-3 px-3 text-right whitespace-nowrap ${varClass}">${fmtCurrency(r.variance)}</td>
+                <td class="py-3 px-3 whitespace-nowrap">${renderStatusChip(r.status, r.statusLabel)}</td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        const fullTotals = computeTotals(auditRows);
+        const viewTotals = computeTotals(visible);
+        let footHtml = '';
+
+        if (activeAuditFilter !== 'all') {
+          footHtml += `
+            <tr class="border-b border-hairline bg-stage/60 text-ink-secondary font-normal">
+              <td colspan="3" class="py-2.5 px-3 text-[12px]">Filtered subtotal (${visible.length} ${visible.length === 1 ? 'line' : 'lines'})</td>
+              <td class="num py-2.5 px-3 text-right whitespace-nowrap">${fmtCurrency(viewTotals.gross)}</td>
+              <td class="num py-2.5 px-3 text-right whitespace-nowrap">${fmtCurrency(viewTotals.eligible)}</td>
+              <td class="num py-2.5 px-3 text-right whitespace-nowrap">${fmtCurrency(viewTotals.earned)}</td>
+              <td class="num py-2.5 px-3 text-right whitespace-nowrap">${fmtCurrency(viewTotals.paid)}</td>
+              <td class="num py-2.5 px-3 text-right whitespace-nowrap ${viewTotals.variance < 0 ? 'text-variance-ink font-medium' : 'text-ink-muted'}">${fmtCurrency(viewTotals.variance)}</td>
+              <td class="py-2.5 px-3 text-[12px] text-ink-muted">Subset</td>
+            </tr>
+          `;
+        }
+
+        footHtml += `
+          <tr class="text-ink-primary bg-stage">
+            <td colspan="3" class="py-3 px-3 text-[12px] font-medium">Q3 2026 Reconciliation Total (8 lines)</td>
+            <td class="num py-3 px-3 text-right whitespace-nowrap">${fmtCurrency(fullTotals.gross)}</td>
+            <td class="num py-3 px-3 text-right whitespace-nowrap">${fmtCurrency(fullTotals.eligible)}</td>
+            <td class="num py-3 px-3 text-right whitespace-nowrap">${fmtCurrency(fullTotals.earned)}</td>
+            <td class="num py-3 px-3 text-right whitespace-nowrap">${fmtCurrency(fullTotals.paid)}</td>
+            <td class="num py-3 px-3 text-right text-variance-ink whitespace-nowrap">${fmtCurrency(fullTotals.variance)}</td>
+            <td class="py-3 px-3 text-[12px] text-variance-ink whitespace-nowrap">3 Exceptions</td>
+          </tr>
+        `;
+
+        auditTfoot.innerHTML = footHtml;
+
+        // Bind row click & keyboard accessibility (Enter / Space)
+        auditTbody.querySelectorAll('.audit-row').forEach((tr) => {
+          const selectRow = () => {
+            const id = tr.dataset.docId;
+            selectedDocId = id;
+            auditTbody.querySelectorAll('.audit-row').forEach((el) => {
+              el.setAttribute('aria-selected', String(el.dataset.docId === id));
+            });
+            ensureInspectorOpen();
+            updateInspector(id);
+          };
+
+          tr.addEventListener('click', selectRow);
+          tr.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              selectRow();
+            }
+          });
+        });
+
+        updateInspector(selectedDocId);
+      }
+
+      /* Audit Filter Buttons */
+      document.querySelectorAll('.audit-filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeAuditFilter = btn.dataset.filter;
+          document.querySelectorAll('.audit-filter-btn').forEach((b) => {
+            const active = b.dataset.filter === activeAuditFilter;
+            b.className = active
+              ? 'audit-filter-btn px-3 py-1.5 rounded-[6px] text-[12px] font-medium bg-canvas text-indigoBrand border border-hairline transition-colors cursor-pointer'
+              : 'audit-filter-btn px-3 py-1.5 rounded-[6px] text-[12px] font-medium text-ink-secondary hover:text-ink-primary border border-transparent transition-colors cursor-pointer';
+          });
+          renderAuditTable();
+        });
+      });
+
+      /* Export RFC-4180 CSV (NetBack_Claim_Packet_EX-2026-Q3.csv) */
+      document.getElementById('btn-export-csv').addEventListener('click', () => {
+        const csvCell = (val) => `"${String(val).replace(/"/g, '""')}"`;
+        const totals = computeTotals(auditRows);
+
+        const columns = [
+          'Doc ID',
+          'Date',
+          'Line Description',
+          'Gross Amount',
+          'Eligible Net Spend',
+          'Contract Earned (3.0%)',
+          'Vendor Statement Paid',
+          'Variance',
+          'Status',
+          'Contract Clause Ref',
+          'Audit Detail',
+        ];
+
+        const lines = [
+          [
+            'NetBack Q3 2026 Statement Audit Workpaper',
+            'Vendor: Commercial HVAC OEM (Program #HVAC-2026-03)',
+            '3.0% Retroactive @ $650,000',
+            'Period: Jul 1 - Sep 30, 2026',
+            'Ref: #EX-2026-Q3',
+          ]
+            .map(csvCell)
+            .join(','),
+          '',
+          columns.map(csvCell).join(','),
+        ];
+
+        auditRows.forEach((r) => {
+          lines.push(
+            [
+              r.id,
+              r.date,
+              r.desc,
+              r.gross.toFixed(2),
+              r.eligible.toFixed(2),
+              r.earned.toFixed(2),
+              r.paid.toFixed(2),
+              r.variance.toFixed(2),
+              r.statusLabel,
+              r.clause,
+              r.proof,
+            ]
+              .map(csvCell)
+              .join(',')
+          );
+        });
+
+        lines.push(
+          [
+            'TOTAL',
+            'Q3 2026',
+            'Q3 2026 Reconciliation Total (8 lines)',
+            totals.gross.toFixed(2),
+            totals.eligible.toFixed(2),
+            totals.earned.toFixed(2),
+            totals.paid.toFixed(2),
+            totals.variance.toFixed(2),
+            '3 Exceptions',
+            'Recoverable Variance',
+            '$6,450.00 credit memo requested',
+          ]
+            .map(csvCell)
+            .join(',')
+        );
+
+        const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'NetBack_Claim_Packet_EX-2026-Q3.csv';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      });
+
+      /* Print / Save Claim PDF (Ensures full 8 rows appear on printed claim packet) */
+      document.getElementById('btn-print-pdf').addEventListener('click', () => {
+        if (activeAuditFilter !== 'all') {
+          activeAuditFilter = 'all';
+          document.querySelectorAll('.audit-filter-btn').forEach((b) => {
+            const active = b.dataset.filter === 'all';
+            b.className = active
+              ? 'audit-filter-btn px-3 py-1.5 rounded-[6px] text-[12px] font-medium bg-canvas text-indigoBrand border border-hairline transition-colors cursor-pointer'
+              : 'audit-filter-btn px-3 py-1.5 rounded-[6px] text-[12px] font-medium text-ink-secondary hover:text-ink-primary border border-transparent transition-colors cursor-pointer';
+          });
+          renderAuditTable();
+        }
+        window.print();
+      });
+
+      /* Copy Dispute Email (Citing all 3 exceptions and exact $6,450.00 total) */
+      const emailCopiedStatus = document.getElementById('email-copied-status');
+      let emailStatusTimer = null;
+
+      document.getElementById('btn-copy-email').addEventListener('click', () => {
+        const disputeEmail = [
+          'Subject: Q3 2026 Rebate Statement Reconciliation & Credit Memo Request — Program #HVAC-2026-03 ($6,450.00)',
+          '',
+          'Hello Rebate Accounting Team,',
+          '',
+          'We completed our Q3 2026 reconciliation for Commercial HVAC OEM (Program #HVAC-2026-03, Jul 1 – Sep 30, 2026) under our 3.0% retroactive volume tier ($650,000 threshold).',
+          '',
+          'Our ERP purchase ledger ties out $688,000.00 in eligible net purchases ($20,640.00 earned) against $14,190.00 remitted on the Q3 vendor statement, leaving a recoverable shortfall of $6,450.00 across three invoices:',
+          '',
+          '1. INV-48291 (2026-08-04) — Variance ($4,200.00): Gross $143,200.00 includes $3,200.00 LTL freight. Under §4.2, freight is excluded but the $140,000.00 equipment subtotal remains fully eligible ($4,200.00 earned vs. $0.00 paid).',
+          '2. INV-48410 (2026-09-09) — Variance ($1,650.00): Cumulative eligible volume reached $688,000.00, clearing the $650,000.00 Tier 2 retroactive threshold (3.0%). Statement applied the prior Tier 1 rate of 1.5% ($3,300.00 earned vs. $1,650.00 paid).',
+          '3. INV-48487 (2026-09-18) — Variance ($600.00): Vendor excluded a $20,000.00 sub-line as SPA net-priced promo. ERP PO #88214 confirms standard into-stock wholesale pricing eligible under §2.1 ($1,920.00 earned vs. $1,320.00 paid).',
+          '',
+          'Attached are Claim Packet #EX-2026-Q3 (CSV & PDF) along with ERP PO #88214. Please confirm issuance of a $6,450.00 credit memo or supplemental remittance.',
+          '',
+          'Best regards,',
+          'Controller / Finance Department',
+        ].join('\n');
+
+        if (copyToClipboard(disputeEmail)) {
+          emailCopiedStatus.classList.remove('hidden');
+          clearTimeout(emailStatusTimer);
+          emailStatusTimer = setTimeout(() => emailCopiedStatus.classList.add('hidden'), 2600);
+        }
+      });
+
+      /* -----------------------------------------------------------------------
+         FOUNDING PILOT AUDIT REQUEST FORM
+      ----------------------------------------------------------------------- */
+      const pilotForm = document.getElementById('pilot-audit-form');
+      const pilotError = document.getElementById('pilot-error');
+      const pilotSubmitBtn = document.getElementById('pilot-submit-btn');
+      const pilotConfirmPanel = document.getElementById('pilot-confirm-panel');
+      const pilotConfirmTitle = document.getElementById('pilot-confirm-title');
+      const pilotConfirmSub = document.getElementById('pilot-confirm-sub');
+      const pilotBriefOutput = document.getElementById('pilot-brief-output');
+      const briefCopiedStatus = document.getElementById('brief-copied-status');
+
+      let latestAuditBrief = '';
+      let briefStatusTimer = null;
+
+      pilotForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        pilotError.classList.add('hidden');
+
+        const email = document.getElementById('pilot-email').value.trim();
+        const company = document.getElementById('pilot-company').value.trim();
+        const vertical = document.getElementById('pilot-vertical').value;
+        const erp = document.getElementById('pilot-erp').value;
+        const agreements = document.getElementById('pilot-agreements').value;
+        const note = document.getElementById('pilot-note').value.trim();
+
+        const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        if (!emailValid) {
+          pilotError.classList.remove('hidden');
+          document.getElementById('pilot-email').focus();
+          return;
+        }
+
+        const payload = {
+          email,
+          company: company || 'Not specified',
+          vertical,
+          erp,
+          agreements,
+          note: note || 'None',
+          submittedAt: new Date().toISOString(),
+        };
+
+        latestAuditBrief = [
+          'NetBack — Free 1-Supplier Rebate Audit Request',
+          '----------------------------------------------',
+          `Work Email:         ${payload.email}`,
+          `Company / Role:     ${payload.company}`,
+          `Primary Vertical:   ${payload.vertical}`,
+          `ERP Export Format:  ${payload.erp}`,
+          `Active Agreements:  ${payload.agreements}`,
+          `Notes:              ${payload.note}`,
+        ].join('\n');
+
+        let deliveredLive = false;
+
+        if (AUDIT_FORM_ENDPOINT) {
+          pilotSubmitBtn.disabled = true;
+          pilotSubmitBtn.textContent = 'Sending request...';
+          try {
+            const response = await fetch(AUDIT_FORM_ENDPOINT, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+              },
+              body: JSON.stringify({
+                access_key: WEB3FORMS_ACCESS_KEY,
+                subject: 'New NetBack 1-Supplier Audit Request',
+                from_name: 'NetBack Pilot Form',
+                botcheck: false,
+                ...payload
+              })
+            });
+            const result = await response.json();
+            if (response.ok && result.success) {
+              deliveredLive = true;
+            } else {
+              console.warn('Web3Forms rejected submission:', result.message || result);
+            }
+          } catch (err) {
+            console.warn('Endpoint submission unavailable; falling back to local brief:', err);
+          } finally {
+            pilotSubmitBtn.disabled = false;
+            pilotSubmitBtn.textContent = 'Request free 1-supplier audit';
+          }
+        }
+
+        if (deliveredLive) {
+          pilotConfirmTitle.textContent = 'Audit request received';
+          pilotConfirmSub.textContent =
+            'Your request has been logged. Expect your plain-English mutual NDA and anonymized CSV template within one business day.';
+        } else {
+          pilotConfirmTitle.textContent = 'Audit Request Brief ready';
+          pilotConfirmSub.textContent =
+            'Copy the brief below to request your 1-page mutual NDA and anonymized CSV template—zero data has been transmitted.';
+        }
+
+        pilotBriefOutput.textContent = latestAuditBrief;
+        pilotForm.classList.add('hidden');
+        pilotConfirmPanel.classList.remove('hidden');
+        briefCopiedStatus.classList.add('hidden');
+      });
+
+      document.getElementById('btn-copy-brief').addEventListener('click', () => {
+        if (copyToClipboard(latestAuditBrief)) {
+          briefCopiedStatus.classList.remove('hidden');
+          clearTimeout(briefStatusTimer);
+          briefStatusTimer = setTimeout(() => briefCopiedStatus.classList.add('hidden'), 2600);
+        }
+      });
+
+      document.getElementById('btn-edit-pilot').addEventListener('click', () => {
+        pilotConfirmPanel.classList.add('hidden');
+        pilotForm.classList.remove('hidden');
+      });
+
+      /* -----------------------------------------------------------------------
+         INITIALIZE ALL INTERACTIVE VIEWS
+      ----------------------------------------------------------------------- */
+      recalculateTierCliff();
+      recalculatePortfolio();
+      renderAuditTable();
+    })();
+  </script>
+</body>
+</html>
