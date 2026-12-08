@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetBack — Local CSV & ERP Rebate Audit Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Optional local SheetJS for 100% offline .xlsx support (no third-party network calls) -->
+  <script src="./lib/xlsx.full.min.js" defer onerror="window.__XLSX_MISSING__=true"></script>
+  <style>
+    :root {
+      --bg: #FFFFFF;
+      --surface: #F6F7FA;
+      --surface-2: #EEF0F5;
+      --ink: #171721;
+      --ink-2: #4A4D5E;
+      --ink-3: #6E7285;
+      --border: #E3E6EE;
+      --border-strong: #CBD0DE;
+      --accent: #485BE0;
+      --accent-soft: #EEF0FD;
+      --green: #0F766E;
+      --green-bg: #ECFDF5;
+      --red: #B42318;
+      --red-bg: #FEF3F2;
+      --amber: #B54708;
+      --amber-bg: #FFFAEB;
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --shadow-whisper: 0 1px 2px rgba(23,23,33,0.04), 0 8px 24px rgba(23,23,33,0.04);
+      --font-serif: 'Source Serif 4', Georgia, serif;
+      --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+
+    /* Top Nav */
+    header.topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255,255,255,0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--ink);
+    }
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      background: var(--ink);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 12px;
+    }
+    .brand-name { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+    .brand-tag {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--green-bg);
+      color: var(--green);
+      border: 1px solid #CCFBF1;
+    }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Buttons */
+    button, .btn {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    button:hover, .btn:hover { background: var(--surface); border-color: #9CA3B8; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+    .btn-primary:hover { background: #2B2B3D; border-color: #2B2B3D; }
+    .btn-accent { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-accent:hover { background: #3A4BC7; border-color: #3A4BC7; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 72px; }
+
+    .page-head { margin-bottom: 24px; }
+    .page-head h1 {
+      font-family: var(--font-serif);
+      font-weight: 400;
+      font-size: 32px;
+      letter-spacing: -0.02em;
+      margin: 0 0 6px;
+      line-height: 1.15;
+    }
+    .page-head p { margin: 0; color: var(--ink-2); max-width: 720px; }
+
+    /* Cards & Panels */
+    .panel {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-whisper);
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+    .panel-head {
+      padding: 14px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .panel-title {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--ink-2);
+    }
+    .panel-body { padding: 20px; }
+
+    /* Dropzone */
+    .dropzone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      padding: 28px 20px;
+      text-align: center;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone.dragover { border-color: var(--accent); background: var(--accent-soft); }
+    .dropzone h2 { margin: 0 0 6px; font-size: 16px; font-weight: 600; }
+    .dropzone p { margin: 0 0 16px; color: var(--ink-3); font-size: 13px; }
+    .drop-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+
+    /* Grids & Forms */
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+
+    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); font-weight: 500; }
+    input[type="text"], input[type="number"], input[type="date"], select, textarea {
+      font-family: var(--font-sans);
+      font-size: 13px;
+      padding: 7px 10px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background: #fff;
+      color: var(--ink);
+    }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+    .check-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); cursor: pointer; }
+
+    /* KPI Strip */
+    .kpi {
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: #fff;
+    }
+    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-3); margin-bottom: 4px; }
+    .kpi-val { font-family: var(--font-mono); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 12px; color: var(--ink-3); margin-top: 3px; }
+
+    /* Alerts & Badges */
+    .alert-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink-2);
+    }
+    .pill-ok { background: var(--green-bg); color: var(--green); border-color: #CCFBF1; }
+    .pill-warn { background: var(--amber-bg); color: var(--amber); border-color: #FEDF89; }
+    .pill-bad { background: var(--red-bg); color: var(--red); border-color: #FECDCA; }
+    .pill-accent { background: var(--accent-soft); color: var(--accent); border-color: #C7D2FE; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th {
+      text-align: left;
+      padding: 10px 12px;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--ink-3);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th.num { text-align: right; }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tr:hover td { background: #FAFBFD; }
+    .neg { color: var(--red); }
+    .pos { color: var(--green); }
+
+    /* Bridge Table */
+    .bridge-grid {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px 24px;
+      font-size: 13px;
+      max-width: 540px;
+    }
+    .bridge-row-strong {
+      font-weight: 600;
+      border-top: 1px solid var(--border-strong);
+      padding-top: 6px;
+      margin-top: 4px;
+    }
+
+    /* Rule Modal */
+    dialog {
+      width: min(760px, 94vw);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 0;
+      box-shadow: 0 24px 64px rgba(23,23,33,0.18);
+    }
+    dialog::backdrop { background: rgba(23,23,33,0.45); backdrop-filter: blur(2px); }
+    .modal-head {
+      padding: 16px 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-body { padding: 20px; max-height: 72vh; overflow-y: auto; }
+    .modal-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .tier-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 8px;
+      margin-bottom: 8px;
+      align-items: center;
+    }
+
+    .receipt-box {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px 16px;
+    }
+    .receipt-box strong { color: var(--ink); }
+    .receipt-box span { color: var(--ink-3); }
+
+    .hidden { display: none !important; }
+
+    @media print {
+      header.topbar, .no-print, .dropzone, #mappingPanel, #ledgerControls { display: none !important; }
+      body { font-size: 11px; }
+      .panel { box-shadow: none; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="./index.html" class="brand">
+        <div class="brand-mark">NB</div>
+        <span class="brand-name">NetBack</span>
+        <span class="brand-tag">Local-Only Engine • 0 Uploads</span>
+      </a>
+      <div class="topbar-actions">
+        <button id="btnImportRules" class="btn-sm" type="button">Import Rules JSON</button>
+        <input id="fileImportRules" type="file" accept=".json" class="hidden" />
+        <button id="btnExportRules" class="btn-sm" type="button">Export Rules JSON</button>
+        <button id="btnExportCsv" class="btn-sm btn-accent" type="button" disabled>Export Claim Packet CSV</button>
+        <button id="btnPrint" class="btn-sm" type="button" disabled>Print / Save PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="page-head">
+      <h1>ERP Rebate Audit &amp; Tier-Cliff Workbench</h1>
+      <p>Drop a raw ERP purchase export (CSV, TSV, or local Excel `.xlsx`). Everything executes locally in integer cents—reconciling vendor aliases, prior-year rebate credits, freight/tax/SPA exclusions, growth kickers, and short payouts.</p>
+    </div>
+
+    <!-- Step 1: Ingest -->
+    <section class="panel no-print">
+      <div class="panel-head">
+        <span class="panel-title">1. Load ERP Purchase Export</span>
+        <span id="fileStatusLabel" class="mono" style="font-size:12px;color:var(--ink-3);">No file loaded</span>
+      </div>
+      <div class="panel-body">
+        <div id="dropzone" class="dropzone">
+          <h2>Drop raw CSV, TSV, or XLSX purchase export here</h2>
+          <p>Handles Prophet 21, Eclipse, Infor SX.e, NetSuite, and QuickBooks exports (junk header rows, trailing minuses, subtotal rows, and 50,000+ lines).</p>
+          <div class="drop-actions">
+            <label class="btn btn-primary" for="fileInput">Choose File</label>
+            <input id="fileInput" type="file" accept=".csv,.tsv,.txt,.xlsx,.xls" class="hidden" />
+            <button id="btnLoadSample" type="button" class="btn-accent">Load 3,000-Row Messy ERP Test File</button>
+            <button id="btnDownloadSample" type="button">Download Test CSV</button>
+          </div>
+          <p id="xlsxHint" style="margin:12px 0 0;font-size:12px;color:var(--ink-3);"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 2: Column Mapper & Parsing Controls -->
+    <section id="mappingPanel" class="panel hidden no-print">
+      <div class="panel-head">
+        <span class="panel-title">2. ERP Column Mapping &amp; Program Window</span>
+        <button id="btnRunAudit" type="button" class="btn-primary btn-sm">Recalculate Audit</button>
+      </div>
+      <div class="panel-body">
+        <div class="grid-4" style="margin-bottom:14px;">
+          <label id="sheetSelectWrap" class="field hidden">
+            Excel Worksheet
+            <select id="selSheet"></select>
+          </label>
+          <label class="field">
+            Header Row (1-based)
+            <input id="inpHeaderRow" type="number" min="1" value="1" />
+          </label>
+          <label class="field">
+            Program Start Date
+            <input id="inpPeriodStart" type="date" value="2026-01-01" />
+          </label>
+          <label class="field">
+            Program End Date
+            <input id="inpPeriodEnd" type="date" value="2026-12-31" />
+          </label>
+          <label class="field">
+            Amount Column Mode
+            <select id="selAmountMode">
+              <option value="single">Single Line Extended Amount</option>
+              <option value="debit_credit">Split Debit &amp; Credit Columns</option>
+              <option value="qty_cost">Qty × Unit Cost</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="grid-4" style="margin-bottom:14px;">
+          <label class="field">Vendor / Supplier * <select id="mapVendor"></select></label>
+          <label class="field">Invoice / Doc # <select id="mapInvoice"></select></label>
+          <label class="field">Invoice Date * <select id="mapDate"></select></label>
+          <label id="wrapSingleAmt" class="field">Line Extended Amount * <select id="mapAmount"></select></label>
+          <label id="wrapDebit" class="field hidden">Debit Column * <select id="mapDebit"></select></label>
+          <label id="wrapCredit" class="field hidden">Credit Column * <select id="mapCredit"></select></label>
+          <label id="wrapQty" class="field hidden">Quantity Column * <select id="mapQty"></select></label>
+          <label id="wrapUnitCost" class="field hidden">Unit Cost Column * <select id="mapUnitCost"></select></label>
+          <label class="field">Line Description <select id="mapDesc"></select></label>
+          <label class="field">SKU / Item # <select id="mapSku"></select></label>
+          <label class="field">Category / Line Type <select id="mapCat"></select></label>
+        </div>
+
+        <div style="display:flex;gap:20px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border);">
+          <label class="check-row"><input id="chkFillDown" type="checkbox" /> Fill down blank grouped rows (QuickBooks / Crystal Reports)</label>
+          <label class="check-row"><input id="chkDayFirst" type="checkbox" /> Non-US date format (DD/MM/YYYY)</label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results Area -->
+    <div id="resultsWrap" class="hidden">
+      <!-- Audit Receipt & Reconciliation Bridge -->
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Audit Receipt &amp; Penny-Exact Reconciliation Bridge</span>
+          <span id="tieOutPill" class="pill pill-ok">Tie-Out Verified ($0.00 Delta)</span>
+        </div>
+        <div class="panel-body">
+          <div id="receiptBox" class="receipt-box" style="margin-bottom:18px;"></div>
+
+          <div class="grid-4" id="kpiGrid" style="margin-bottom:18px;"></div>
+
+          <div class="grid-2">
+            <div>
+              <div style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-3);margin-bottom:8px;">Reconciliation Proof (Raw File → Eligible Basis)</div>
+              <div id="bridgeGrid" class="bridge-grid"></div>
+            </div>
+            <div>
+              <div style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-3);margin-bottom:8px;">Data Health &amp; Exception Signals</div>
+              <div id="healthAlerts" class="alert-strip"></div>
+              <p id="sciWarningDetail" class="mono" style="font-size:12px;color:var(--amber);margin-top:10px;"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 3: Multi-Vendor Summary & Tier Cliffs -->
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">3. Multi-Vendor Rebate Summary, Tier Cliffs &amp; Payout Variance</span>
+          <span style="font-size:12px;color:var(--ink-3);">Click <strong>Configure Rule</strong> on any vendor to merge aliases, set growth baselines, or enter vendor paid amounts.</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Vendor / Merged Aliases</th>
+                <th>Program &amp; Active Tier</th>
+                <th class="num">Net Rebate Basis</th>
+                <th class="num">Earned Rebate</th>
+                <th class="num">Group Pool Adj.</th>
+                <th class="num">Vendor Paid</th>
+                <th class="num">Variance (Recoverable)</th>
+                <th>Next Tier-Cliff Opportunity</th>
+                <th class="no-print">Action</th>
+              </tr>
+            </thead>
+            <tbody id="vendorTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Step 4: Paginated Audit Ledger -->
+      <section class="panel">
+        <div class="panel-head">
+          <span class="panel-title">4. Line-Item Audit Ledger (Paginated)</span>
+          <span id="ledgerCountLabel" class="mono" style="font-size:12px;color:var(--ink-3);"></span>
+        </div>
+        <div id="ledgerControls" class="panel-body" style="border-bottom:1px solid var(--border);padding:14px 20px;">
+          <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+            <select id="filterVendor"><option value="">All Vendors</option></select>
+            <select id="filterStatus">
+              <option value="">All Row Statuses</option>
+              <option value="ELIGIBLE">ELIGIBLE</option>
+              <option value="CREDIT_MEMO">CREDIT_MEMO (Returns)</option>
+              <option value="PRIOR_REBATE_CREDIT">PRIOR_REBATE_CREDIT</option>
+              <option value="EXCLUDED_FREIGHT">EXCLUDED_FREIGHT</option>
+              <option value="EXCLUDED_TAX">EXCLUDED_TAX</option>
+              <option value="EXCLUDED_SPA">EXCLUDED_SPA</option>
+              <option value="EXCLUDED_CUSTOM">EXCLUDED_CUSTOM</option>
+              <option value="OUT_OF_PERIOD">OUT_OF_PERIOD</option>
+              <option value="SUBTOTAL_ROW">SUBTOTAL_ROW</option>
+              <option value="SUSPECT_DUP">Suspect Duplicates Only</option>
+              <option value="EXCLUDED_DUPLICATE">EXCLUDED_DUPLICATE</option>
+              <option value="PARSE_ERROR">PARSE_ERROR</option>
+            </select>
+            <input id="filterSearch" type="text" placeholder="Search Invoice #, SKU, description..." style="min-width:240px;flex:1;" />
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button id="btnPrevPage" class="btn-sm" type="button">← Prev</button>
+              <span id="pageLabel" class="mono" style="font-size:12px;">Page 1 / 1</span>
+              <button id="btnNextPage" class="btn-sm" type="button">Next →</button>
+            </div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Row</th>
+                <th>Vendor</th>
+                <th>Invoice #</th>
+                <th>Date</th>
+                <th>SKU / Description</th>
+                <th class="num">Amount</th>
+                <th>Audit Status</th>
+                <th>Reason / Rule Note</th>
+                <th class="no-print">Review</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerTbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Vendor Rule & Alias Editor Modal -->
+  <dialog id="ruleModal">
+    <form id="ruleForm" method="dialog">
+      <div class="modal-head">
+        <div>
+          <strong id="modalVendorTitle" style="font-size:15px;">Configure Supplier Rebate Agreement</strong>
+          <div style="font-size:12px;color:var(--ink-3);">Saved locally in browser storage (schemaVersion: 1)</div>
+        </div>
+        <button id="btnCloseModal" type="button" class="btn-sm">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="grid-2" style="margin-bottom:14px;">
+          <label class="field">
+            Canonical Supplier Name
+            <input id="rCanonical" type="text" required />
+          </label>
+          <label class="field">
+            Merged Vendor Aliases (comma-separated)
+            <input id="rAliases" type="text" placeholder="WATTS REGULATOR, WATTS WATER TECH" />
+          </label>
+        </div>
+
+        <div class="grid-3" style="margin-bottom:14px;">
+          <label class="field">
+            Program Type
+            <select id="rProgramType">
+              <option value="volume">Volume Tiers ($ Threshold)</option>
+              <option value="growth">Growth-over-Baseline (% YoY)</option>
+            </select>
+          </label>
+          <label class="field">
+            Calculation Mode
+            <select id="rCalcMode">
+              <option value="retroactive">Retroactive (Back to Dollar One)</option>
+              <option value="incremental">Incremental (Bracket / Growth Delta Only)</option>
+            </select>
+          </label>
+          <label class="field">
+            Early-Pay Cash Discount Basis (%)
+            <input id="rEarlyPay" type="number" step="0.05" min="0" max="20" value="0" />
+          </label>
+        </div>
+
+        <div id="growthFields" class="grid-2 hidden" style="margin-bottom:14px;padding:12px;background:var(--surface);border-radius:var(--radius-md);">
+          <label class="field">
+            Prior-Year Baseline Purchases ($)
+            <input id="rPriorBaseline" type="number" step="0.01" min="0" value="0" />
+          </label>
+          <label class="field">
+            Base Rebate Rate Before Growth Kicker (%)
+            <input id="rGrowthBaseRate" type="number" step="0.05" min="0" max="50" value="1.00" />
+          </label>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:12px;font-weight:600;color:var(--ink-2);" id="tierSectionHeading">Rebate Tiers (Threshold $ → Rate %)</span>
+            <button id="btnAddTier" type="button" class="btn-sm">+ Add Tier</button>
+          </div>
+          <div id="tierRowsContainer"></div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:14px;">
+          <label class="field">
+            Vendor Statement Paid / Credited ($)
+            <input id="rVendorPaid" type="number" step="0.01" value="0" />
+          </label>
+          <label class="field">
+            Buying Group Pool Adjustment — Layer 3 Manual ($)
+            <input id="rBuyingGroupAdj" type="number" step="0.01" value="0" />
+          </label>
+        </div>
+
+        <div style="margin-bottom:14px;">
+          <div style="font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:6px;">Standard Exclusions</div>
+          <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:10px;">
+            <label class="check-row"><input id="rExPriorRebate" type="checkbox" checked /> Prior-Year Rebate Credits</label>
+            <label class="check-row"><input id="rExFreight" type="checkbox" checked /> Freight / Fuel</label>
+            <label class="check-row"><input id="rExTax" type="checkbox" checked /> Sales / Use Tax</label>
+            <label class="check-row"><input id="rExSpa" type="checkbox" checked /> SPA / Bid Quotes</label>
+          </div>
+          <label class="field">
+            Custom Exclusion Keywords (comma-separated)
+            <input id="rCustomKeywords" type="text" placeholder="demo unit, display rack, warranty" />
+          </label>
+        </div>
+
+        <div>
+          <label class="field">
+            Category / SKU Rate Overrides (one per line: <code>keyword, rate%, countsTowardTier[true/false]</code>)
+            <textarea id="rOverrides" rows="3" placeholder="accessory, 1.0, true&#10;copper, 0, false"></textarea>
+          </label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button id="btnCancelModal" type="button">Cancel</button>
+        <button id="btnSaveRule" type="submit" class="btn-primary">Save Agreement &amp; Recalculate</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script type="module">
+    import {
+      parseDelimited,
+      detectHeaderRow,
+      autoGuessMapping,
+      parseWorkbookArrayBuffer,
+      buildCsv,
+      sha256Hex
+    } from './js/parsers.js';
+
+    import {
+      SCHEMA_VERSION,
+      createDefaultRule,
+      formatCents,
+      centsToDecimalString,
+      runAudit
+    } from './js/engine.js';
+
+    import {
+      generateMessySampleCsv,
+      getSamplePresetRules
+    } from './js/sample-gen.js';
+
+    const STORAGE_KEY = 'netback_rebate_rules_v1';
+    const PAGE_SIZE = 50;
+
+    const state = {
+      filename: '',
+      fileSha256: '',
+      sheets: null,
+      activeSheetIndex: 0,
+      dateSystem: '1900',
+      matrix: [],
+      headerIndex: 0,
+      headers: [],
+      mapping: null,
+      rulesByCanonical: loadSavedRules(),
+      ignoredDuplicateRowIds: new Set(),
+      lastAudit: null,
+      filteredLedger: [],
+      currentPage: 1,
+      editingVendorKey: null
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function loadSavedRules() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return parsed.rules && typeof parsed.rules === 'object' ? parsed.rules : {};
+      } catch {
+        return {};
+      }
+    }
+
+    function persistRules() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        schemaVersion: SCHEMA_VERSION,
+        savedAt: new Date().toISOString(),
+        rules: state.rulesByCanonical
+      }));
+    }
+
+    // Check optional local SheetJS availability
+    window.addEventListener('load', () => {
+      if (window.XLSX) {
+        $('xlsxHint').textContent = 'Local SheetJS detected: .xlsx, .xls, .csv, and .tsv work 100% offline.';
+      } else {
+        $('xlsxHint').textContent = 'CSV/TSV ready offline. (To enable .xlsx Excel files offline, download xlsx.full.min.js into lib/.)';
+      }
+    });
+
+    // --- File Loading ---
+    async function handleRawFile(file) {
+      if (!file) return;
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith('.pdf')) {
+        alert('PDF files cannot be parsed deterministically for line-item audits. Export your purchase history as CSV or Excel (.xlsx) from your ERP.');
+        return;
+      }
+
+      const buf = await file.arrayBuffer();
+      state.filename = file.name;
+      state.fileSha256 = await sha256Hex(buf);
+      state.ignoredDuplicateRowIds.clear();
+
+      if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
+        try {
+          const parsedWb = parseWorkbookArrayBuffer(buf, window.XLSX);
+          state.sheets = parsedWb.sheets;
+          state.activeSheetIndex = parsedWb.bestSheetIndex;
+          state.dateSystem = parsedWb.dateSystem;
+          populateSheetSelector();
+          loadMatrix(state.sheets[state.activeSheetIndex].matrix);
+        } catch (err) {
+          alert(err.message);
+        }
+      } else {
+        state.sheets = null;
+        state.dateSystem = '1900';
+        $('sheetSelectWrap').classList.add('hidden');
+        const text = new TextDecoder('utf-8').decode(buf);
+        const { rows } = parseDelimited(text);
+        loadMatrix(rows);
+      }
+    }
+
+    function populateSheetSelector() {
+      const sel = $('selSheet');
+      sel.innerHTML = '';
+      state.sheets.forEach((s, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        opt.textContent = `${s.name} (${s.rowCount.toLocaleString()} rows)`;
+        if (idx === state.activeSheetIndex) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      $('sheetSelectWrap').classList.remove('hidden');
+    }
+
+    function loadMatrix(matrix) {
+      state.matrix = matrix;
+      if (matrix.length > 100000) {
+        alert(`Warning: This file has ${matrix.length.toLocaleString()} rows. Browser processing may take a few seconds.`);
+      }
+      const detected = detectHeaderRow(matrix);
+      state.headerIndex = detected.headerIndex;
+      state.headers = detected.headers;
+      $('inpHeaderRow').value = String(state.headerIndex + 1);
+      $('fileStatusLabel').textContent = `${state.filename} (${Math.max(0, matrix.length - state.headerIndex - 1).toLocaleString()} rows)`;
+      populateColumnSelectors();
+      $('mappingPanel').classList.remove('hidden');
+      executeAudit();
+    }
+
+    function populateColumnSelectors() {
+      const guess = autoGuessMapping(state.headers);
+      state.mapping = guess;
+
+      const ids = [
+        ['mapVendor', guess.vendor],
+        ['mapInvoice', guess.invoice],
+        ['mapDate', guess.date],
+        ['mapAmount', guess.amount],
+        ['mapDebit', guess.debit],
+        ['mapCredit', guess.credit],
+        ['mapQty', guess.qty],
+        ['mapUnitCost', guess.unitCost],
+        ['mapDesc', guess.description],
+        ['mapSku', guess.sku],
+        ['mapCat', guess.category]
+      ];
+
+      for (const [id, selectedIdx] of ids) {
+        const sel = $(id);
+        sel.innerHTML = '<option value="-1">— Not Mapped —</option>';
+        state.headers.forEach((h, idx) => {
+          const opt = document.createElement('option');
+          opt.value = String(idx);
+          opt.textContent = `${idx + 1}: ${h}`;
+          if (idx === selectedIdx) opt.selected = true;
+          sel.appendChild(opt);
+        });
+      }
+
+      $('selAmountMode').value = guess.amountMode;
+      syncAmountModeUI();
+    }
+
+    function syncAmountModeUI() {
+      const mode = $('selAmountMode').value;
+      $('wrapSingleAmt').classList.toggle('hidden', mode !== 'single');
+      $('wrapDebit').classList.toggle('hidden', mode !== 'debit_credit');
+      $('wrapCredit').classList.toggle('hidden', mode !== 'debit_credit');
+      $('wrapQty').classList.toggle('hidden', mode !== 'qty_cost');
+      $('wrapUnitCost').classList.toggle('hidden', mode !== 'qty_cost');
+    }
+
+    function readMappingFromUI() {
+      const val = (id) => Number($(id).value);
+      return {
+        vendor: val('mapVendor'),
+        invoice: val('mapInvoice'),
+        date: val('mapDate'),
+        amount: val('mapAmount'),
+        debit: val('mapDebit'),
+        credit: val('mapCredit'),
+        qty: val('mapQty'),
+        unitCost: val('mapUnitCost'),
+        description: val('mapDesc'),
+        sku: val('mapSku'),
+        category: val('mapCat'),
+        amountMode: $('selAmountMode').value
+      };
+    }
+
+    function executeAudit() {
+      if (!state.matrix.length) return;
+      state.mapping = readMappingFromUI();
+
+      const audit = runAudit({
+        matrix: state.matrix,
+        headerIndex: state.headerIndex,
+        mapping: state.mapping,
+        config: {
+          periodStart: $('inpPeriodStart').value || '2026-01-01',
+          periodEnd: $('inpPeriodEnd').value || '2026-12-31',
+          dateSystem: state.dateSystem,
+          dayFirst: $('chkDayFirst').checked,
+          fillDown: $('chkFillDown').checked
+        },
+        rulesByCanonical: state.rulesByCanonical,
+        ignoredDuplicateRowIds: state.ignoredDuplicateRowIds
+      });
+
+      state.lastAudit = audit;
+      $('resultsWrap').classList.remove('hidden');
+      $('btnExportCsv').disabled = false;
+      $('btnPrint').disabled = false;
+
+      renderSummary(audit);
+      renderVendors(audit);
+      populateVendorFilter(audit);
+      applyLedgerFilters(true);
+    }
+
+    function renderSummary(audit) {
+      const { bridge, health, totals } = audit;
+
+      const tieOk = bridge.tieOutDeltaCents === 0;
+      const tiePill = $('tieOutPill');
+      tiePill.className = tieOk ? 'pill pill-ok' : 'pill pill-bad';
+      tiePill.textContent = tieOk
+        ? 'Tie-Out Verified ($0.00 Delta)'
+        : `Tie-Out Variance: ${formatCents(bridge.tieOutDeltaCents)}`;
+
+      $('receiptBox').innerHTML = `
+        <div><span>Source File:</span><br><strong>${escapeHtml(state.filename)}</strong></div>
+        <div><span>SHA-256 Fingerprint:</span><br><strong>${state.fileSha256.slice(0, 20)}…</strong></div>
+        <div><span>Program Window:</span><br><strong>${audit.periodStart} → ${audit.periodEnd}</strong></div>
+        <div><span>Rows Scanned / Vendors:</span><br><strong>${health.totalRowsScanned.toLocaleString()} rows / ${totals.vendorCount} vendors</strong></div>
+      `;
+
+      const recoverable = totals.varianceCents < 0 ? Math.abs(totals.varianceCents) : 0;
+      $('kpiGrid').innerHTML = `
+        <div class="kpi">
+          <div class="kpi-label">Net Eligible Rebate Basis</div>
+          <div class="kpi-val">${formatCents(bridge.netRebateBasisCents)}</div>
+          <div class="kpi-sub">After exclusions &amp; early-pay basis</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Total Expected Rebates</div>
+          <div class="kpi-val pos">${formatCents(totals.totalExpectedCents)}</div>
+          <div class="kpi-sub">Earned ${formatCents(totals.earnedRebateCents)} + Group ${formatCents(totals.buyingGroupAdjustmentCents)}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Recoverable Shortfall</div>
+          <div class="kpi-val ${recoverable > 0 ? 'neg' : ''}">${formatCents(totals.varianceCents, true)}</div>
+          <div class="kpi-sub">Vendor Paid: ${formatCents(totals.vendorPaidCents)}</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Actionable Tier Cliffs</div>
+          <div class="kpi-val" style="color:var(--accent);">${totals.actionableCliffCount}</div>
+          <div class="kpi-sub">Vendors within pull-forward zone</div>
+        </div>
+      `;
+
+      const rows = [
+        ['Raw File All Rows (incl. Subtotals)', bridge.fileAllRowsCents],
+        ['Less: Quarantined Subtotal / Grand Total Rows', -bridge.subtotalExcludedCents],
+        ['Raw Operational Spend', bridge.rawOperationalCents, true],
+        ['Less: Out-of-Period & Parse Errors', -bridge.outOfPeriodCents],
+        ['Less: Confirmed Duplicates Excluded', -bridge.duplicateExcludedCents],
+        ['Less: Prior-Year Rebate Credit Memos', -bridge.excludedPriorRebateCents],
+        ['Less: Freight & Fuel Surcharges', -bridge.excludedFreightCents],
+        ['Less: Sales / Use Tax', -bridge.excludedTaxCents],
+        ['Less: SPA / Bid Quotes & Custom Exclusions', -(bridge.excludedSpaCents + bridge.excludedCustomCents)],
+        ['Net Eligible Spend (Pre-Cash Discount)', bridge.netEligiblePreDiscountCents, true],
+        ['  ↳ Memo: Gross Eligible Purchases', bridge.grossEligiblePurchasesCents],
+        ['  ↳ Memo: Eligible Return Credit Memos', bridge.eligibleCreditMemosCents],
+        ['Less: Early-Pay Cash Discount Basis', -bridge.earlyPayDiscountCents],
+        ['Final Net Rebate Basis', bridge.netRebateBasisCents, true]
+      ];
+
+      $('bridgeGrid').innerHTML = rows.map(([label, val, strong]) => `
+        <div class="${strong ? 'bridge-row-strong' : ''}">${label}</div>
+        <div class="num ${strong ? 'bridge-row-strong' : ''} ${val < 0 ? 'neg' : ''}">${formatCents(val, true)}</div>
+      `).join('');
+
+      const pills = [];
+      pills.push(`<span class="pill ${health.subtotalsQuarantined ? 'pill-accent' : ''}">${health.subtotalsQuarantined} Subtotal Rows Quarantined</span>`);
+      pills.push(`<span class="pill ${health.outOfPeriodCount ? 'pill-warn' : 'pill-ok'}">${health.outOfPeriodCount} Out-of-Period Rows</span>`);
+      pills.push(`<span class="pill ${health.suspectDuplicateCount ? 'pill-warn' : 'pill-ok'}">${health.suspectDuplicateCount} Suspect Duplicates (${health.excludedDuplicateCount} Excluded)</span>`);
+      pills.push(`<span class="pill ${health.parseErrors ? 'pill-bad' : 'pill-ok'}">${health.parseErrors} Parse Errors</span>`);
+      pills.push(`<span class="pill ${health.scientificIdCount ? 'pill-warn' : 'pill-ok'}">${health.scientificIdCount} Excel Scientific-Notation IDs</span>`);
+      $('healthAlerts').innerHTML = pills.join('');
+
+      $('sciWarningDetail').textContent = health.scientificIdCount > 0
+        ? `Scientific-notation IDs detected (Excel likely corrupted SKU/Invoice on save): ${health.scientificIdSamples.join(' | ')}`
+        : '';
+    }
+
+    function renderVendors(audit) {
+      const tbody = $('vendorTbody');
+      tbody.innerHTML = audit.vendorSummaries.map(v => {
+        const aliasHtml = v.rawAliasesSeen.length > 1
+          ? `<div style="font-size:11px;color:var(--ink-3);">Merged: ${v.rawAliasesSeen.map(escapeHtml).join(' • ')}</div>`
+          : '';
+        const overrideHtml = v.overrideBreakdown.length > 0
+          ? `<div style="font-size:11px;color:var(--ink-3);">Overrides: ${v.overrideBreakdown.map(o => `${escapeHtml(o.keyword)} ${(o.rateBps/100).toFixed(1)}%`).join(', ')}</div>`
+          : '';
+        const epHtml = v.earlyPayDiscountCents > 0
+          ? `<div style="font-size:11px;color:var(--ink-3);">-${(v.rule.earlyPayDiscountBps/100).toFixed(1)}% early-pay</div>`
+          : '';
+
+        let cliffHtml = '<span style="color:var(--ink-3);">Top tier cleared</span>';
+        if (v.cliff) {
+          const badge = v.cliff.isActionable
+            ? `<span class="pill pill-accent" style="margin-bottom:4px;">Pull-Forward ROI: ${v.cliff.pullForwardRoiPct}%</span><br>`
+            : '';
+          cliffHtml = `${badge}Spend <strong>${formatCents(v.cliff.spendNeededCents)}</strong> → unlock <strong class="pos">+${formatCents(v.cliff.unlockedDeltaCents)}</strong><div style="font-size:11px;color:var(--ink-3);">Target: ${escapeHtml(v.cliff.nextThresholdLabel)} (${escapeHtml(v.cliff.nextRateLabel)})</div>`;
+        }
+
+        return `
+          <tr>
+            <td><strong>${escapeHtml(v.canonicalName)}</strong>${aliasHtml}${overrideHtml}</td>
+            <td><div>${escapeHtml(v.activeTierLabel)}</div><div style="font-size:11px;color:var(--ink-3);">Eff: ${(v.effectiveRateBps/100).toFixed(2)}% • ${v.eligibleLineCount} elig / ${v.excludedLineCount} excl</div></td>
+            <td class="num">${formatCents(v.netRebateBasisCents)}${epHtml}</td>
+            <td class="num">${formatCents(v.earnedRebateCents)}</td>
+            <td class="num">${formatCents(v.buyingGroupAdjustmentCents)}</td>
+            <td class="num">${formatCents(v.vendorPaidCents)}</td>
+            <td class="num ${v.varianceCents < 0 ? 'neg' : v.varianceCents > 0 ? 'pos' : ''}"><strong>${formatCents(v.varianceCents, true)}</strong></td>
+            <td>${cliffHtml}</td>
+            <td class="no-print"><button type="button" class="btn-sm btn-edit-rule" data-vendor="${escapeHtml(v.canonicalName)}">Configure Rule</button></td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('.btn-edit-rule').forEach(btn => {
+        btn.addEventListener('click', () => openRuleModal(btn.dataset.vendor));
+      });
+    }
+
+    function populateVendorFilter(audit) {
+      const sel = $('filterVendor');
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">All Vendors</option>';
+      audit.vendorSummaries.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.canonicalName;
+        opt.textContent = `${v.canonicalName} (${v.lineCount})`;
+        if (v.canonicalName === prev) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function applyLedgerFilters(resetPage = false) {
+      if (!state.lastAudit) return;
+      const vFilter = $('filterVendor').value;
+      const sFilter = $('filterStatus').value;
+      const q = $('filterSearch').value.trim().toLowerCase();
+
+      state.filteredLedger = state.lastAudit.ledger.filter(r => {
+        if (vFilter && r.canonicalVendor !== vFilter) return false;
+        if (sFilter === 'SUSPECT_DUP') {
+          if (!r.isSuspectDuplicate) return false;
+        } else if (sFilter && r.status !== sFilter) {
+          return false;
+        }
+        if (q) {
+          const hay = `${r.invoice} ${r.sku} ${r.description} ${r.rawVendor} ${r.reason}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      if (resetPage) state.currentPage = 1;
+      renderLedgerPage();
+    }
+
+    function renderLedgerPage() {
+      const total = state.filteredLedger.length;
+      const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (state.currentPage > totalPages) state.currentPage = totalPages;
+
+      const start = (state.currentPage - 1) * PAGE_SIZE;
+      const slice = state.filteredLedger.slice(start, start + PAGE_SIZE);
+
+      $('ledgerCountLabel').textContent = `Showing ${slice.length} of ${total.toLocaleString()} filtered lines`;
+      $('pageLabel').textContent = `Page ${state.currentPage} / ${totalPages}`;
+      $('btnPrevPage').disabled = state.currentPage <= 1;
+      $('btnNextPage').disabled = state.currentPage >= totalPages;
+
+      const statusBadgeClass = (s, dup) => {
+        if (s === 'ELIGIBLE') return dup ? 'pill-warn' : 'pill-ok';
+        if (s === 'CREDIT_MEMO') return 'pill-accent';
+        if (s === 'PARSE_ERROR') return 'pill-bad';
+        return 'pill-warn';
+      };
+
+      $('ledgerTbody').innerHTML = slice.map(r => {
+        let actionHtml = '';
+        if (r.isSuspectDuplicate) {
+          const isExcluded = state.ignoredDuplicateRowIds.has(r.rowId);
+          actionHtml = `<button type="button" class="btn-sm btn-toggle-dup" data-rowid="${r.rowId}">${isExcluded ? 'Restore Row' : 'Exclude Dup'}</button>`;
+        }
+        return `
+          <tr>
+            <td class="mono" style="color:var(--ink-3);">${r.sourceRowNumber}</td>
+            <td><div>${escapeHtml(r.canonicalVendor)}</div>${r.rawVendor !== r.canonicalVendor ? `<div style="font-size:11px;color:var(--ink-3);">${escapeHtml(r.rawVendor)}</div>` : ''}</td>
+            <td class="mono">${escapeHtml(r.invoice || '—')}</td>
+            <td class="mono">${escapeHtml(r.dateISO || '—')}</td>
+            <td><div>${escapeHtml(r.description || '—')}</div>${r.sku ? `<div class="mono" style="font-size:11px;color:var(--ink-3);">${escapeHtml(r.sku)}</div>` : ''}</td>
+            <td class="num ${r.amountCents < 0 ? 'neg' : ''}">${formatCents(r.amountCents, true)}</td>
+            <td><span class="pill ${statusBadgeClass(r.status, r.isSuspectDuplicate)}">${r.status}</span></td>
+            <td style="font-size:12px;color:var(--ink-2);">${escapeHtml(r.reason)}</td>
+            <td class="no-print">${actionHtml}</td>
+          </tr>
+        `;
+      }).join('');
+
+      $('ledgerTbody').querySelectorAll('.btn-toggle-dup').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const id = btn.dataset.rowid;
+          if (state.ignoredDuplicateRowIds.has(id)) state.ignoredDuplicateRowIds.delete(id);
+          else state.ignoredDuplicateRowIds.add(id);
+          executeAudit();
+        });
+      });
+    }
+
+    // --- Rule Modal ---
+    function openRuleModal(canonicalName) {
+      const summary = state.lastAudit?.vendorSummaries.find(v => v.canonicalName === canonicalName);
+      const existing = state.rulesByCanonical[canonicalName] || summary?.rule || createDefaultRule(canonicalName);
+      state.editingVendorKey = canonicalName;
+
+      $('modalVendorTitle').textContent = `Agreement Rules: ${canonicalName}`;
+      $('rCanonical').value = existing.canonicalName;
+      $('rAliases').value = (existing.aliases || [canonicalName]).join(', ');
+      $('rProgramType').value = existing.programType || 'volume';
+      $('rCalcMode').value = existing.calcMode || 'retroactive';
+      $('rEarlyPay').value = ((existing.earlyPayDiscountBps || 0) / 100).toFixed(2);
+      $('rPriorBaseline').value = ((existing.priorYearBaselineCents || 0) / 100).toFixed(2);
+      $('rGrowthBaseRate').value = ((existing.growthBaseRateBps || 0) / 100).toFixed(2);
+      $('rVendorPaid').value = ((existing.vendorPaidCents || 0) / 100).toFixed(2);
+      $('rBuyingGroupAdj').value = ((existing.buyingGroupAdjustmentCents || 0) / 100).toFixed(2);
+      $('rExPriorRebate').checked = existing.excludePriorRebate !== false;
+      $('rExFreight').checked = existing.excludeFreight !== false;
+      $('rExTax').checked = existing.excludeTax !== false;
+      $('rExSpa').checked = existing.excludeSpa !== false;
+      $('rCustomKeywords').value = (existing.customExcludeKeywords || []).join(', ');
+      $('rOverrides').value = (existing.categoryOverrides || [])
+        .map(o => `${o.keyword}, ${(o.rateBps / 100).toFixed(2)}, ${o.countsTowardTier !== false}`)
+        .join('\n');
+
+      renderTierEditorRows(existing.tiers || [], existing.programType);
+      syncRuleModalProgramType();
+      $('ruleModal').showModal();
+    }
+
+    function syncRuleModalProgramType() {
+      const isGrowth = $('rProgramType').value === 'growth';
+      $('growthFields').classList.toggle('hidden', !isGrowth);
+      $('tierSectionHeading').textContent = isGrowth
+        ? 'Growth Kicker Tiers (YoY Growth % Threshold → Extra Kicker Rate %)'
+        : 'Volume Tiers (Spend Threshold $ → Rebate Rate %)';
+    }
+
+    function renderTierEditorRows(tiers, programType) {
+      const container = $('tierRowsContainer');
+      container.innerHTML = '';
+      const isGrowth = programType === 'growth';
+      (tiers.length ? tiers : [{ thresholdCents: 0, thresholdBps: 0, rateBps: 150 }]).forEach(t => {
+        const threshVal = isGrowth ? ((t.thresholdBps || 0) / 100) : ((t.thresholdCents || 0) / 100);
+        const rateVal = ((t.rateBps || 0) / 100);
+        addTierRowDOM(threshVal, rateVal);
+      });
+    }
+
+    function addTierRowDOM(threshVal = 0, rateVal = 0) {
+      const div = document.createElement('div');
+      div.className = 'tier-row';
+      div.innerHTML = `
+        <input type="number" step="0.01" class="tier-thresh" placeholder="Threshold" value="${threshVal}" />
+        <input type="number" step="0.01" class="tier-rate" placeholder="Rate %" value="${rateVal}" />
+        <button type="button" class="btn-sm btn-del-tier">Remove</button>
+      `;
+      div.querySelector('.btn-del-tier').addEventListener('click', () => div.remove());
+      $('tierRowsContainer').appendChild(div);
+    }
+
+    $('ruleForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const oldKey = state.editingVendorKey;
+      const canonicalName = $('rCanonical').value.trim() || oldKey;
+      const programType = $('rProgramType').value;
+      const isGrowth = programType === 'growth';
+
+      const aliases = $('rAliases').value.split(',').map(s => s.trim()).filter(Boolean);
+      if (!aliases.some(a => a.toUpperCase() === canonicalName.toUpperCase())) aliases.unshift(canonicalName);
+
+      const tiers = [];
+      $('tierRowsContainer').querySelectorAll('.tier-row').forEach(row => {
+        const thresh = Number(row.querySelector('.tier-thresh').value) || 0;
+        const rate = Number(row.querySelector('.tier-rate').value) || 0;
+        tiers.push({
+          thresholdCents: isGrowth ? 0 : Math.round(thresh * 100),
+          thresholdBps: isGrowth ? Math.round(thresh * 100) : 0,
+          rateBps: Math.round(rate * 100)
+        });
+      });
+
+      const categoryOverrides = $('rOverrides').value.split('\n')
+        .map(line => line.trim()).filter(Boolean)
+        .map(line => {
+          const [kw, rateStr, countsStr] = line.split(',').map(s => s.trim());
+          return {
+            keyword: kw,
+            rateBps: Math.round((Number(rateStr) || 0) * 100),
+            countsTowardTier: countsStr ? countsStr.toLowerCase() !== 'false' : (Number(rateStr) || 0) > 0
+          };
+        }).filter(o => o.keyword);
+
+      const newRule = {
+        schemaVersion: SCHEMA_VERSION,
+        id: canonicalName.toUpperCase().replace(/[^A-Z0-9]+/g, '_'),
+        canonicalName,
+        aliases,
+        programType,
+        calcMode: $('rCalcMode').value,
+        priorYearBaselineCents: Math.round((Number($('rPriorBaseline').value) || 0) * 100),
+        growthBaseRateBps: Math.round((Number($('rGrowthBaseRate').value) || 0) * 100),
+        tiers,
+        earlyPayDiscountBps: Math.round((Number($('rEarlyPay').value) || 0) * 100),
+        buyingGroupAdjustmentCents: Math.round((Number($('rBuyingGroupAdj').value) || 0) * 100),
+        vendorPaidCents: Math.round((Number($('rVendorPaid').value) || 0) * 100),
+        categoryOverrides,
+        excludePriorRebate: $('rExPriorRebate').checked,
+        excludeFreight: $('rExFreight').checked,
+        excludeTax: $('rExTax').checked,
+        excludeSpa: $('rExSpa').checked,
+        customExcludeKeywords: $('rCustomKeywords').value.split(',').map(s => s.trim()).filter(Boolean)
+      };
+
+      if (oldKey && oldKey !== canonicalName) delete state.rulesByCanonical[oldKey];
+      state.rulesByCanonical[canonicalName] = newRule;
+      persistRules();
+      $('ruleModal').close();
+      executeAudit();
+    });
+
+    // --- Export OWASP-Safe Claim Packet CSV ---
+    function exportClaimPacketCsv() {
+      const a = state.lastAudit;
+      if (!a) return;
+
+      const receiptRows = [
+        ['NETBACK REBATE AUDIT CLAIM PACKET', '', '', '', '', '', '', ''],
+        ['Source Filename', state.filename, 'SHA-256', state.fileSha256, 'Period', `${a.periodStart} to ${a.periodEnd}`, 'Tie-Out Delta', centsToDecimalString(a.bridge.tieOutDeltaCents)],
+        ['Generated At (UTC)', new Date().toISOString(), 'Rows Scanned', String(a.health.totalRowsScanned), 'Subtotals Quarantined', String(a.health.subtotalsQuarantined), 'Suspect Duplicates', String(a.health.suspectDuplicateCount)],
+        ['', '', '', '', '', '', '', ''],
+        ['VENDOR SUMMARY', 'Active Tier', 'Net Rebate Basis', 'Earned Rebate', 'Buying Group Adj', 'Total Expected', 'Vendor Paid', 'Variance (Recoverable)']
+      ];
+
+      for (const v of a.vendorSummaries) {
+        receiptRows.push([
+          v.canonicalName,
+          v.activeTierLabel,
+          centsToDecimalString(v.netRebateBasisCents),
+          centsToDecimalString(v.earnedRebateCents),
+          centsToDecimalString(v.buyingGroupAdjustmentCents),
+          centsToDecimalString(v.totalExpectedCents),
+          centsToDecimalString(v.vendorPaidCents),
+          centsToDecimalString(v.varianceCents)
+        ]);
+      }
+
+      receiptRows.push(['', '', '', '', '', '', '', '']);
+      receiptRows.push(['LINE-ITEM AUDIT LEDGER', 'Canonical Vendor', 'Invoice #', 'Invoice Date', 'SKU', 'Description', 'Amount', 'Audit Status / Reason']);
+
+      for (const r of a.ledger) {
+        receiptRows.push([
+          `Row ${r.sourceRowNumber}`,
+          r.canonicalVendor,
+          r.invoice,
+          r.dateISO || '',
+          r.sku,
+          r.description,
+          centsToDecimalString(r.amountCents),
+          `${r.status}: ${r.reason}`
+        ]);
+      }
+
+      // Build CSV: protect text columns against OWASP formula injection; keep numeric columns numeric
+      const lines = [];
+      for (const row of receiptRows) {
+        const isNumericIdx = new Set();
+        // Identify numeric columns dynamically by section
+        if (row.length === 8 && /^-?\d+\.\d{2}$/.test(row[2]) && !row[0].startsWith('Row ')) {
+        [2, 3, 4, 5, 6, 7].forEach(idx => isNumericIdx.add(idx));
+        } else if (row.length === 8 && row[0].startsWith('Row ') && /^-?\d+\.\d{2}$/.test(row[6])) {
+        isNumericIdx.add(6);
+        }
+        lines.push(buildCsv([], [row], isNumericIdx).trimEnd());
+      }
+
+      downloadBlob(lines.join('\r\n') + '\r\n', `NetBack_Audit_Claim_Packet_${a.periodEnd}.csv`, 'text/csv;charset=utf-8');
+    }
+
+    function downloadBlob(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // --- Event Wiring ---
+    $('fileInput').addEventListener('change', e => handleRawFile(e.target.files[0]));
+
+    const dz = $('dropzone');
+    dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+    dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+    dz.addEventListener('drop', e => {
+      e.preventDefault();
+      dz.classList.remove('dragover');
+      handleRawFile(e.dataTransfer.files[0]);
+    });
+
+    $('btnLoadSample').addEventListener('click', async () => {
+      const sample = generateMessySampleCsv(3000);
+      state.rulesByCanonical = { ...state.rulesByCanonical, ...getSamplePresetRules() };
+      persistRules();
+      state.filename = sample.filename;
+      state.fileSha256 = await sha256Hex(sample.csvText);
+      state.sheets = null;
+      state.dateSystem = '1900';
+      state.ignoredDuplicateRowIds.clear();
+      $('sheetSelectWrap').classList.add('hidden');
+      const { rows } = parseDelimited(sample.csvText);
+      loadMatrix(rows);
+    });
+
+    $('btnDownloadSample').addEventListener('click', () => {
+      const sample = generateMessySampleCsv(3000);
+      downloadBlob(sample.csvText, sample.filename, 'text/csv;charset=utf-8');
+    });
+
+    $('selSheet').addEventListener('change', () => {
+      state.activeSheetIndex = Number($('selSheet').value);
+      loadMatrix(state.sheets[state.activeSheetIndex].matrix);
+    });
+
+    $('inpHeaderRow').addEventListener('change', () => {
+      const idx = Math.max(0, Number($('inpHeaderRow').value) - 1);
+      if (idx < state.matrix.length) {
+        state.headerIndex = idx;
+        state.headers = state.matrix[idx].map((c, i) => String(c ?? '').trim() || `Column_${i + 1}`);
+        populateColumnSelectors();
+        executeAudit();
+      }
+    });
+
+    $('selAmountMode').addEventListener('change', () => { syncAmountModeUI(); executeAudit(); });
+    $('btnRunAudit').addEventListener('click', executeAudit);
+    $('chkFillDown').addEventListener('change', executeAudit);
+    $('chkDayFirst').addEventListener('change', executeAudit);
+    $('inpPeriodStart').addEventListener('change', executeAudit);
+    $('inpPeriodEnd').addEventListener('change', executeAudit);
+
+    $('filterVendor').addEventListener('change', () => applyLedgerFilters(true));
+    $('filterStatus').addEventListener('change', () => applyLedgerFilters(true));
+    $('filterSearch').addEventListener('input', () => applyLedgerFilters(true));
+    $('btnPrevPage').addEventListener('click', () => { state.currentPage--; renderLedgerPage(); });
+    $('btnNextPage').addEventListener('click', () => { state.currentPage++; renderLedgerPage(); });
+
+    $('rProgramType').addEventListener('change', syncRuleModalProgramType);
+    $('btnAddTier').addEventListener('click', () => addTierRowDOM(0, 0));
+    $('btnCloseModal').addEventListener('click', () => $('ruleModal').close());
+    $('btnCancelModal').addEventListener('click', () => $('ruleModal').close());
+
+    $('btnExportCsv').addEventListener('click', exportClaimPacketCsv);
+    $('btnPrint').addEventListener('click', () => window.print());
+
+    $('btnExportRules').addEventListener('click', () => {
+      const json = JSON.stringify({
+        schemaVersion: SCHEMA_VERSION,
+        exportedAt: new Date().toISOString(),
+        rules: state.rulesByCanonical
+      }, null, 2);
+      downloadBlob(json, 'netback_supplier_rules_v1.json', 'application/json');
+    });
+
+    $('btnImportRules').addEventListener('click', () => $('fileImportRules').click());
+    $('fileImportRules').addEventListener('change', async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        if (!parsed.rules || typeof parsed.rules !== 'object') throw new Error('Invalid NetBack rules JSON.');
+        state.rulesByCanonical = { ...state.rulesByCanonical, ...parsed.rules };
+        persistRules();
+        if (state.matrix.length) executeAudit();
+        alert(`Imported ${Object.keys(parsed.rules).length} supplier agreement rules.`);
+      } catch (err) {
+        alert(err.message);
+      }
+      e.target.value = '';
+    });
+  </script>
+</body>
+</html>
